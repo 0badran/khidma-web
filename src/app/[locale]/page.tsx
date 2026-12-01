@@ -4,7 +4,7 @@ import { redirect } from "@/i18n/navigation";
 import { Link } from "@/i18n/navigation";
 import { Hero } from "@/components/hero";
 import { ProviderCard } from "@/components/provider-card";
-import { getCategories, getProviders, MaintenanceError, pick } from "@/lib/api";
+import { getCategories, getProviders, MaintenanceError } from "@/lib/api";
 
 export default async function HomePage() {
   const locale = await getLocale();
@@ -43,7 +43,7 @@ export default async function HomePage() {
                   height={56}
                   className="size-14 object-cover"
                 />
-                {pick(locale, category.nameAr, category.nameEn)}
+                {category.nameAr}
               </Link>
             ))}
           </div>

@@ -5,7 +5,8 @@ import Image from "next/image";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 import { useRouter } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,13 +14,16 @@ import { SecurityForms } from "@/components/security-forms";
 import { CityCombobox } from "@/components/city-combobox";
 import { Field } from "@/components/form-field";
 import { FormSelect } from "@/components/form-select";
+import { SUPPORTED_LOCATION } from "@/lib/api-contract";
 import {
-  deleteAccountAction,
+  deleteAccount,
   signPhotoUpload,
-  updateProfileAction,
-} from "@/lib/account-actions";
+  updateProfile,
+} from "@/lib/client-api";
 
 type Option = { id: number; nameAr: string; nameEn: string };
+const FIXED_GOV_ID = String(SUPPORTED_LOCATION.governorateId);
+const FIXED_CITY_ID = String(SUPPORTED_LOCATION.cityId);
 
 export type AccountData = {
   role: "customer" | "provider";
@@ -49,16 +53,23 @@ export function AccountForm({
 }) {
   const t = useTranslations("Account");
   const tv = useTranslations("Validation");
-  const locale = useLocale();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [photoUrl, setPhotoUrl] = useState(data.provider?.photoUrl ?? null);
   const [uploading, setUploading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const isProvider = data.role === "provider";
-  const name = (o: Option) => (locale === "ar" ? o.nameAr : o.nameEn);
+
+  const hasSupportedGov = governorates.some(
+    (g) => g.id === SUPPORTED_LOCATION.governorateId,
+  );
+  const governorateOptions = [
+    ...governorates.map((g) => ({ value: String(g.id), label: g.nameAr })),
+    ...(hasSupportedGov
+      ? []
+      : [{ value: FIXED_GOV_ID, label: SUPPORTED_LOCATION.governorateNameAr }]),
+  ];
 
   const schema = z
     .object({
@@ -89,7 +100,6 @@ export function AccountForm({
     register,
     handleSubmit,
     setError,
-    getValues,
     setValue,
     control,
     formState: { errors },
@@ -99,8 +109,8 @@ export function AccountForm({
       name: data.name,
       birthDate: data.birthDate,
       categoryId: String(data.provider?.categoryId ?? ""),
-      governorateId: data.provider ? String(data.provider.governorateId) : "",
-      cityId: String(data.provider?.cityId ?? data.customerCityId ?? ""),
+      governorateId: FIXED_GOV_ID,
+      cityId: FIXED_CITY_ID,
       yearsOfExperience: data.provider?.yearsOfExperience?.toString() ?? "",
       bio: data.provider?.bio ?? "",
     },
@@ -110,24 +120,39 @@ export function AccountForm({
   const governorateId = useWatch({ control, name: "governorateId" });
   const cityId = useWatch({ control, name: "cityId" });
 
+  const handleAuthRedirect = (code?: string) => {
+    if (code === "UNAUTHORIZED" || code === "REFRESH_INVALID") {
+      router.replace("/login");
+      router.refresh();
+      return true;
+    }
+    return false;
+  };
+
   const onSubmit = (v: Values) => {
-    setMessage(null);
     const body: Record<string, unknown> = { name: v.name, birthDate: v.birthDate || null };
-    if (!isProvider) body.cityId = v.cityId ? Number(v.cityId) : null;
+    if (!isProvider && data.customerCityId !== SUPPORTED_LOCATION.cityId) {
+      body.cityId = SUPPORTED_LOCATION.cityId;
+    }
     if (isProvider) {
       body.categoryId = Number(v.categoryId);
-      body.cityId = Number(v.cityId);
+      body.cityId = SUPPORTED_LOCATION.cityId;
       body.yearsOfExperience = v.yearsOfExperience ? Number(v.yearsOfExperience) : null;
       body.bio = v.bio || null;
     }
     startTransition(async () => {
-      const result = await updateProfileAction(data.role, body, t("failed"));
+      const result = await updateProfile(data.role, body, t("failed"));
       if (result.ok) {
-        setMessage({ ok: true, text: t("saved") });
+        toast.success(result.message);
         router.refresh();
         return;
       }
-      setMessage({ ok: false, text: result.message });
+      toast.error(result.message);
+      if (handleAuthRedirect(result.code)) return;
+      if (result.code === "CITY_OUT_OF_SUPPORT") {
+        setValue("governorateId", FIXED_GOV_ID);
+        setValue("cityId", FIXED_CITY_ID);
+      }
       for (const [field, messages] of Object.entries(result.fields ?? {})) {
         if (field in v) setError(field as keyof Values, { message: messages[0] });
       }
@@ -135,12 +160,12 @@ export function AccountForm({
   };
 
   const onPhoto = async (file: File) => {
-    setMessage(null);
     setUploading(true);
     try {
       const signed = await signPhotoUpload(t("failed"));
       if (!signed.ok) {
-        setMessage({ ok: false, text: signed.message });
+        toast.error(signed.message);
+        handleAuthRedirect(signed.code);
         return;
       }
       const { uploadUrl, apiKey, signature, params } = signed.sign;
@@ -152,23 +177,24 @@ export function AccountForm({
       const res = await fetch(uploadUrl, { method: "POST", body: form });
       const uploaded = (await res.json()) as { secure_url?: string };
       if (!res.ok || !uploaded.secure_url) {
-        setMessage({ ok: false, text: t("uploadFailed") });
+        toast.error(t("uploadFailed"));
         return;
       }
-      const saved = await updateProfileAction(
+      const saved = await updateProfile(
         "provider",
         { photoUrl: uploaded.secure_url },
         t("failed"),
       );
       if (saved.ok) {
         setPhotoUrl(uploaded.secure_url);
-        setMessage({ ok: true, text: t("photoSaved") });
+        toast.success(saved.message);
         router.refresh();
       } else {
-        setMessage({ ok: false, text: saved.message });
+        toast.error(saved.message);
+        handleAuthRedirect(saved.code);
       }
     } catch {
-      setMessage({ ok: false, text: t("uploadFailed") });
+      toast.error(t("uploadFailed"));
     } finally {
       setUploading(false);
     }
@@ -176,8 +202,15 @@ export function AccountForm({
 
   const onDelete = () => {
     startTransition(async () => {
-      const result = await deleteAccountAction(t("failed"));
-      if (result && !result.ok) setMessage({ ok: false, text: result.message });
+      const result = await deleteAccount(t("failed"));
+      if (result.ok) {
+        toast.success(result.message);
+        router.replace("/");
+        router.refresh();
+        return;
+      }
+      toast.error(result.message);
+      handleAuthRedirect(result.code);
     });
   };
 
@@ -236,60 +269,45 @@ export function AccountForm({
           <Input type="date" {...register("birthDate")} dir="ltr" />
         </Field>
 
-        {!isProvider ? (
-          <Field label={t("cityOptional")}>
-            <CityCombobox
-              cityId={cityId}
-              onSelect={(city) => setValue("cityId", city?.id ?? "")}
-              placeholder={t("citySearch")}
-              emptyText={t("cityEmpty")}
-              ariaLabel={t("city")}
+        {isProvider ? (
+          <Field required label={t("category")} error={errors.categoryId?.message}>
+            <FormSelect
+              value={categoryId}
+              ariaLabel={t("category")}
+              onValueChange={(next) => setValue("categoryId", next, { shouldValidate: true })}
+              options={[
+                { value: "", label: t("choose") },
+                ...categories.map((c) => ({ value: String(c.id), label: c.nameAr })),
+              ]}
             />
           </Field>
         ) : null}
 
-        {isProvider ? (
-          <>
-            <Field required label={t("category")} error={errors.categoryId?.message}>
-              <FormSelect
-            value={categoryId}
-            ariaLabel={t("category")}
-            onValueChange={(next) => setValue("categoryId", next, { shouldValidate: true })}
-            options={[
-              { value: "", label: t("choose") },
-              ...categories.map((c) => ({ value: String(c.id), label: name(c) })),
-            ]}
-          />
-            </Field>
-            <Field label={t("governorateOptional")}>
-              <FormSelect
+        <Field label={t("governorate")}>
+          <FormSelect
+            disabled
             value={governorateId}
-            ariaLabel={t("governorateOptional")}
-            onValueChange={(next) => {
-              setValue("governorateId", next);
-              if (next && getValues("cityId")) setValue("cityId", "");
-            }}
-            options={[
-              { value: "", label: t("allGovernorates") },
-              ...governorates.map((g) => ({ value: String(g.id), label: name(g) })),
-            ]}
+            ariaLabel={t("governorate")}
+            onValueChange={() => {}}
+            options={governorateOptions}
           />
-            </Field>
-            <Field required label={t("city")} error={errors.cityId?.message}>
-              <CityCombobox
+        </Field>
+        <Field required={isProvider} label={t("city")} error={errors.cityId?.message}>
+          <CityCombobox
+            disabled
             cityId={cityId}
             governorateId={governorateId}
-            onSelect={(city) => {
-              setValue("cityId", city?.id ?? "", { shouldValidate: true });
-              if (city) {
-                setValue("governorateId", city.governorateId);
-              }
-            }}
+            defaultLabel={SUPPORTED_LOCATION.cityNameAr}
+            onSelect={() => {}}
             placeholder={t("citySearch")}
             emptyText={t("cityEmpty")}
             ariaLabel={t("city")}
           />
-            </Field>
+        </Field>
+        <p className="text-xs text-muted-foreground">{t("nabrouhOnlyNotice")}</p>
+
+        {isProvider ? (
+          <>
             <Field label={t("years")} error={errors.yearsOfExperience?.message}>
               <Input type="number" min={0} max={60} {...register("yearsOfExperience")} dir="ltr" />
             </Field>
@@ -303,14 +321,6 @@ export function AccountForm({
           </>
         ) : null}
 
-        {message ? (
-          <p
-            role={message.ok ? "status" : "alert"}
-            className={message.ok ? "text-sm text-green-600" : "text-sm text-destructive"}
-          >
-            {message.text}
-          </p>
-        ) : null}
         <Button type="submit" size="lg" disabled={pending || uploading}>
           {pending ? t("saving") : t("save")}
         </Button>

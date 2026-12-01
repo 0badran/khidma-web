@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { logoutAction } from "@/lib/auth-actions";
+import { buttonVariants } from "@/components/ui/button";
+import { LogoutButton } from "@/components/logout-button";
 import { getSessionUser } from "@/lib/session";
 
 export async function UserMenu() {
@@ -26,11 +26,7 @@ export async function UserMenu() {
       <Link href="/account" className="text-muted-foreground hover:text-foreground">
         {user.name}
       </Link>
-      <form action={logoutAction}>
-        <Button type="submit" variant="outline">
-          {t("logout")}
-        </Button>
-      </form>
+      <LogoutButton />
     </>
   );
 }

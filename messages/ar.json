@@ -7,7 +7,8 @@
     "providers": "مقدمي الخدمة",
     "login": "دخول",
     "register": "حساب جديد",
-    "logout": "خروج"
+    "logout": "خروج",
+    "logoutSuccess": "تم تسجيل الخروج بنجاح."
   },
   "Home": {
     "title": "اطلب أي خدمة لبيتك بسهولة",
@@ -25,10 +26,12 @@
     "empty": "مفيش مقدمي خدمة مطابقين للبحث.",
     "previous": "السابق",
     "next": "التالي",
+    "pageOf": "صفحة {page} من {totalPages}",
     "city": "المدينة",
     "citySearch": "ابحث عن مدينة",
     "cityPickGovernorate": "اختار المحافظة الأول",
-    "cityEmpty": "مفيش مدن مطابقة"
+    "cityEmpty": "مفيش مدن مطابقة",
+    "nabrouhOnlyNotice": "الخدمة والتسجيل متاحان حالياً في مركز نبروه - الدقهلية فقط"
   },
   "Provider": {
     "experience": "خبرة {years} سنة",
@@ -115,7 +118,8 @@
     "governorateOptional": "المحافظة (اختياري)",
     "allGovernorates": "كل المحافظات",
     "citySearch": "ابحث عن مدينة",
-    "cityEmpty": "مفيش مدن مطابقة"
+    "cityEmpty": "مفيش مدن مطابقة",
+    "nabrouhOnlyNotice": "الخدمة والتسجيل متاحان حالياً في مركز نبروه - الدقهلية فقط"
   },
   "Account": {
     "governorateOptional": "المحافظة (اختياري)",
@@ -151,7 +155,8 @@
     "viewPublic": "شوف صفحتك العامة",
     "citySearch": "ابحث عن مدينة",
     "cityEmpty": "مفيش مدن مطابقة",
-    "cityOptional": "المدينة (اختياري)"
+    "cityOptional": "المدينة (اختياري)",
+    "nabrouhOnlyNotice": "الخدمة والتسجيل متاحان حالياً في مركز نبروه - الدقهلية فقط"
   },
   "Rating": {
     "title": "قيّم مقدم الخدمة",

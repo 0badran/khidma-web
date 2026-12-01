@@ -1,13 +1,12 @@
 import Image from "next/image";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { StarRating } from "@/components/star-rating";
-import { pick, type Provider } from "@/lib/api";
+import type { Provider } from "@/lib/api";
 
 export async function ProviderCard({ provider }: { provider: Provider }) {
-  const locale = await getLocale();
   const t = await getTranslations("Provider");
   return (
     <Link href={`/providers/${provider.id}`} className="block">
@@ -23,11 +22,10 @@ export async function ProviderCard({ provider }: { provider: Provider }) {
           <div className="flex min-w-0 flex-col gap-1">
             <div className="truncate font-bold">{provider.name}</div>
             <Badge variant="secondary" className="w-fit">
-              {pick(locale, provider.categoryNameAr, provider.categoryNameEn)}
+              {provider.categoryNameAr}
             </Badge>
             <div className="text-xs text-muted-foreground">
-              {pick(locale, provider.cityNameAr, provider.cityNameEn)}،{" "}
-              {pick(locale, provider.governorateNameAr, provider.governorateNameEn)}
+              {provider.cityNameAr}، {provider.governorateNameAr}
             </div>
             <StarRating value={provider.avgRating} count={provider.ratingsCount} />
             {provider.yearsOfExperience != null ? (

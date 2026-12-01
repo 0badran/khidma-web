@@ -12,6 +12,7 @@ export function FormSelect({
   onValueChange,
   ariaLabel,
   className,
+  disabled,
 }: {
   options: SelectOption[];
   name?: string;
@@ -20,6 +21,7 @@ export function FormSelect({
   onValueChange?: (value: string) => void;
   ariaLabel?: string;
   className?: string;
+  disabled?: boolean;
 }) {
   return (
     <Select
@@ -27,6 +29,7 @@ export function FormSelect({
       value={value}
       defaultValue={defaultValue}
       items={options}
+      disabled={disabled}
       onValueChange={(next) => onValueChange?.(next ?? "")}
     >
       <SelectTrigger className={className ?? "h-9 w-full"} aria-label={ariaLabel}>

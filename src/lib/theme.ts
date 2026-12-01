@@ -1,22 +1,24 @@
+import { backendUrl, isApiSuccessEnvelope } from "@/lib/api-contract";
+
 export type Theme = {
   light: Record<string, string>;
   dark: Record<string, string>;
 };
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
-
 // The API returns the theme using the same variable names as globals.css
 // (without the `--` prefix). On any failure we return null and the site
 // falls back to the defaults baked into globals.css.
 export async function getTheme(): Promise<Theme | null> {
-  if (!API_URL) return null;
+  const url = backendUrl("/settings/public");
+  if (!url) return null;
   try {
-    const res = await fetch(`${API_URL}/api/settings/public`, {
+    const res = await fetch(url, {
       next: { revalidate: 300 },
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { theme?: Theme };
-    return data.theme ?? null;
+    const json: unknown = await res.json().catch(() => null);
+    if (!isApiSuccessEnvelope<{ theme?: Theme }>(json)) return null;
+    return json.data?.theme ?? null;
   } catch {
     return null;
   }

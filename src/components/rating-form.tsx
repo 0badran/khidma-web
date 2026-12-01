@@ -3,11 +3,12 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 import { StarIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/form-field";
-import { submitRatingAction } from "@/lib/account-actions";
+import { submitRating } from "@/lib/client-api";
 
 export function RatingForm({
   providerId,
@@ -23,21 +24,22 @@ export function RatingForm({
   const [comment, setComment] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
+    setFieldErrors({});
     if (stars === 0) {
-      setMessage({ ok: false, text: t("pickStars") });
+      toast.error(t("pickStars"));
+      setFieldErrors({ stars: t("pickStars") });
       return;
     }
     if (!signedIn && (!name.trim() || !phone.trim())) {
-      setMessage({ ok: false, text: t("guestFields") });
+      toast.error(t("guestFields"));
       return;
     }
-    setMessage(null);
     startTransition(async () => {
-      const result = await submitRatingAction(
+      const result = await submitRating(
         providerId,
         {
           stars,
@@ -47,12 +49,24 @@ export function RatingForm({
         t("failed"),
       );
       if (result.ok) {
-        setMessage({ ok: true, text: t("thanks") });
+        toast.success(result.message);
         setStars(0);
         setComment("");
         router.refresh();
-      } else {
-        setMessage({ ok: false, text: result.message });
+        return;
+      }
+      toast.error(result.message);
+      if (result.code === "UNAUTHORIZED" || result.code === "REFRESH_INVALID") {
+        router.replace("/login");
+        router.refresh();
+        return;
+      }
+      if (result.fields) {
+        const mapped: Record<string, string> = {};
+        for (const [field, messages] of Object.entries(result.fields)) {
+          if (messages[0]) mapped[field] = messages[0];
+        }
+        setFieldErrors(mapped);
       }
     });
   };
@@ -60,35 +74,40 @@ export function RatingForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 border p-4">
       <h3 className="font-bold">{t("title")}</h3>
-      <div className="flex gap-1" role="radiogroup" aria-label={t("title")}>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button
-            key={n}
-            type="button"
-            role="radio"
-            aria-checked={stars === n}
-            aria-label={String(n)}
-            onClick={() => setStars(n)}
-            className="p-0.5"
-          >
-            <StarIcon
-              weight={n <= stars ? "fill" : "regular"}
-              className={n <= stars ? "size-6 text-amber-500" : "size-6 text-muted-foreground"}
-            />
-          </button>
-        ))}
+      <div className="flex flex-col gap-1">
+        <div className="flex gap-1" role="radiogroup" aria-label={t("title")}>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button
+              key={n}
+              type="button"
+              role="radio"
+              aria-checked={stars === n}
+              aria-label={String(n)}
+              onClick={() => setStars(n)}
+              className="p-0.5"
+            >
+              <StarIcon
+                weight={n <= stars ? "fill" : "regular"}
+                className={n <= stars ? "size-6 text-amber-500" : "size-6 text-muted-foreground"}
+              />
+            </button>
+          ))}
+        </div>
+        {fieldErrors.stars ? (
+          <span className="text-xs text-destructive">{fieldErrors.stars}</span>
+        ) : null}
       </div>
       {signedIn ? null : (
         <>
-          <Field required label={t("name")}>
+          <Field required label={t("name")} error={fieldErrors.name}>
             <Input value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field required label={t("phone")}>
+          <Field required label={t("phone")} error={fieldErrors.phone}>
             <Input type="tel" inputMode="tel" placeholder="01012345678" value={phone} onChange={(e) => setPhone(e.target.value)} dir="ltr" />
           </Field>
         </>
       )}
-      <Field label={t("comment")}>
+      <Field label={t("comment")} error={fieldErrors.comment}>
         <textarea
           value={comment}
           onChange={(e) => setComment(e.target.value)}
@@ -97,14 +116,6 @@ export function RatingForm({
           className="w-full border border-input bg-transparent p-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50"
         />
       </Field>
-      {message ? (
-        <p
-          role={message.ok ? "status" : "alert"}
-          className={message.ok ? "text-sm text-green-600" : "text-sm text-destructive"}
-        >
-          {message.text}
-        </p>
-      ) : null}
       <Button type="submit" disabled={pending} className="w-fit">
         {pending ? t("sending") : t("submit")}
       </Button>

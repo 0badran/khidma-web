@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Autoplay from "embla-carousel-autoplay";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -25,9 +25,8 @@ export type HeroSlide = {
 };
 
 export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
-  const locale = useLocale();
   const t = useTranslations("Hero");
-  const dir = locale === "ar" ? "rtl" : "ltr";
+  const dir = "rtl";
   const [api, setApi] = useState<CarouselApi>();
   const [current, setCurrent] = useState(0);
 
@@ -51,7 +50,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
     >
       <CarouselContent className="ms-0">
         {slides.map((slide, index) => {
-          const title = locale === "ar" ? slide.titleAr : slide.titleEn;
+          const title = slide.titleAr;
           const href = slide.linkUrl ?? "/providers";
           const internal = href.startsWith("/");
           const cta = (
@@ -89,8 +88,8 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
       </CarouselContent>
       {slides.length > 1 ? (
         <>
-          <CarouselPrevious className="start-2 hidden md:inline-flex" />
-          <CarouselNext className="end-2 hidden md:inline-flex" />
+          <CarouselPrevious className="inset-s-2 hidden md:inline-flex" />
+          <CarouselNext className="inset-e-2 hidden md:inline-flex" />
           <div className="absolute inset-x-0 bottom-2 flex justify-center gap-1.5 md:bottom-3">
             {slides.map((slide, index) => (
               <button

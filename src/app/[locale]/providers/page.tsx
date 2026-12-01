@@ -1,4 +1,3 @@
-import { getMe } from "@/lib/session";
 import { getLocale, getTranslations } from "next-intl/server";
 import { redirect, Link } from "@/i18n/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -6,12 +5,12 @@ import { Input } from "@/components/ui/input";
 import { FormSelect } from "@/components/form-select";
 import { LocationFilter } from "@/components/location-filter";
 import { ProviderCard } from "@/components/provider-card";
+import { SUPPORTED_LOCATION } from "@/lib/api-contract";
 import {
   getCategories,
   getGovernorates,
   getProviders,
   MaintenanceError,
-  pick,
 } from "@/lib/api";
 
 const PAGE_SIZE = 12;
@@ -22,28 +21,15 @@ export default async function ProvidersPage({
   searchParams: Promise<{
     q?: string;
     categoryId?: string;
-    governorateId?: string;
-    cityId?: string;
     page?: string;
   }>;
 }) {
   const locale = await getLocale();
   const t = await getTranslations("Providers");
-  const { q, categoryId, governorateId, cityId: rawCityId, page } = await searchParams;
-  const cityId = rawCityId;
-  // A signed-in customer with a city starts on that city. Any filter in the
-  // URL, even an empty one from the form, counts as their own choice.
-  if (q === undefined && categoryId === undefined && governorateId === undefined && rawCityId === undefined && page === undefined) {
-    const me = await getMe();
-    if (me?.city) {
-      const params = new URLSearchParams({
-        governorateId: String(me.city.governorateId),
-        cityId: String(me.city.id),
-      });
-      return redirect({ href: `/providers?${params}`, locale });
-    }
-  }
+  const { q, categoryId, page } = await searchParams;
   const pageNumber = Math.max(1, Number(page) || 1);
+  const fixedGovId = String(SUPPORTED_LOCATION.governorateId);
+  const fixedCityId = String(SUPPORTED_LOCATION.cityId);
 
   let categories, governorates, result;
   try {
@@ -53,8 +39,8 @@ export default async function ProvidersPage({
       getProviders(locale, {
         q,
         categoryId,
-        governorateId,
-        cityId,
+        governorateId: fixedGovId,
+        cityId: fixedCityId,
         page: pageNumber,
         limit: PAGE_SIZE,
       }),
@@ -70,37 +56,40 @@ export default async function ProvidersPage({
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (categoryId) params.set("categoryId", categoryId);
-    if (governorateId) params.set("governorateId", governorateId);
-    if (cityId) params.set("cityId", cityId);
     params.set("page", String(target));
     return `/providers?${params}`;
   };
-  const hasNext = result.providers.length === PAGE_SIZE;
+  const { page: currentPage, totalPages } = result.meta;
+  const hasNext = currentPage < totalPages;
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-4 py-8">
       <h1 className="text-2xl font-bold">{t("title")}</h1>
-      <form className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto_auto_auto]">
-        <Input name="q" defaultValue={q} placeholder={t("searchPlaceholder")} className="h-9" />
-        <FormSelect
-          name="categoryId"
-          defaultValue={categoryId ?? ""}
-          ariaLabel={t("category")}
-          className="h-9 w-full sm:min-w-40"
-          options={[
-            { value: "", label: t("allCategories") },
-            ...categories.map((c) => ({ value: String(c.id), label: pick(locale, c.nameAr, c.nameEn) })),
-          ]}
-        />
-        <LocationFilter
-          governorates={governorates}
-          initialGovernorateId={governorateId ?? ""}
-          initialCityId={cityId ?? ""}
-        />
-        <Button type="submit" size="lg">
-          {t("apply")}
-        </Button>
-      </form>
+      <div className="flex flex-col gap-2">
+        <form className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto_auto_auto]">
+          <Input name="q" defaultValue={q} placeholder={t("searchPlaceholder")} className="h-9" />
+          <FormSelect
+            name="categoryId"
+            defaultValue={categoryId ?? ""}
+            ariaLabel={t("category")}
+            className="h-9 w-full sm:min-w-40"
+            options={[
+              { value: "", label: t("allCategories") },
+              ...categories.map((c) => ({ value: String(c.id), label: c.nameAr })),
+            ]}
+          />
+          <LocationFilter
+            governorates={governorates}
+            initialGovernorateId={fixedGovId}
+            initialCityId={fixedCityId}
+            disabled
+          />
+          <Button type="submit" size="lg">
+            {t("apply")}
+          </Button>
+        </form>
+        <p className="text-xs text-muted-foreground">{t("nabrouhOnlyNotice")}</p>
+      </div>
 
       {result.providers.length === 0 ? (
         <p className="py-12 text-center text-muted-foreground">{t("empty")}</p>
@@ -112,19 +101,26 @@ export default async function ProvidersPage({
         </div>
       )}
 
-      <nav className="flex justify-between">
-        {pageNumber > 1 ? (
-          <Link href={pageHref(pageNumber - 1)} className={buttonVariants({ variant: "outline" })}>
+      <nav className="flex items-center justify-between gap-2">
+        {currentPage > 1 ? (
+          <Link href={pageHref(currentPage - 1)} className={buttonVariants({ variant: "outline" })}>
             {t("previous")}
           </Link>
         ) : (
           <span />
         )}
+        {totalPages > 0 ? (
+          <span className="text-sm text-muted-foreground">
+            {t("pageOf", { page: currentPage, totalPages })}
+          </span>
+        ) : null}
         {hasNext ? (
-          <Link href={pageHref(pageNumber + 1)} className={buttonVariants({ variant: "outline" })}>
+          <Link href={pageHref(currentPage + 1)} className={buttonVariants({ variant: "outline" })}>
             {t("next")}
           </Link>
-        ) : null}
+        ) : (
+          <span />
+        )}
       </nav>
     </main>
   );

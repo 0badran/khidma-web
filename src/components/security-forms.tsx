@@ -2,71 +2,71 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
+import { toast } from "sonner";
+import { useRouter } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/form-field";
+import type { ApiResult } from "@/lib/api-contract";
 import {
-  changeEmailAction,
-  changeEmailRequestAction,
-  changePasswordAction,
-  changePhoneAction,
-} from "@/lib/account-actions";
-import type { ActionResult } from "@/lib/auth-actions";
+  changeEmail,
+  changeEmailRequest,
+  changePassword,
+  changePhone,
+} from "@/lib/client-api";
 import { readDraft, writeDraft } from "@/lib/draft-store";
 
-type Msg = { ok: boolean; text: string } | null;
-
-function Message({ msg }: { msg: Msg }) {
-  if (!msg) return null;
-  return (
-    <p
-      role={msg.ok ? "status" : "alert"}
-      className={msg.ok ? "text-sm text-green-600" : "text-sm text-destructive"}
-    >
-      {msg.text}
-    </p>
-  );
-}
-
 function useAction() {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [msg, setMsg] = useState<Msg>(null);
-  const run = (
-    action: () => Promise<ActionResult>,
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const run = <T,>(
+    action: () => Promise<ApiResult<T>>,
     okText: string,
-    onOk?: () => void,
+    onOk?: (result: Extract<ApiResult<T>, { ok: true }>) => void,
   ) => {
-    setMsg(null);
+    setFieldErrors({});
     startTransition(async () => {
       const result = await action();
       if (result.ok) {
-        setMsg({ ok: true, text: result.message ?? okText });
-        onOk?.();
-      } else {
-        setMsg({ ok: false, text: result.message });
+        toast.success(result.message || okText);
+        onOk?.(result);
+        return;
+      }
+      toast.error(result.message);
+      if (result.code === "UNAUTHORIZED" || result.code === "REFRESH_INVALID") {
+        router.replace("/login");
+        router.refresh();
+        return;
+      }
+      if (result.fields) {
+        const mapped: Record<string, string> = {};
+        for (const [field, messages] of Object.entries(result.fields)) {
+          if (messages[0]) mapped[field] = messages[0];
+        }
+        setFieldErrors(mapped);
       }
     });
   };
-  return { pending, msg, run };
+  return { pending, fieldErrors, setFieldErrors, run, router };
 }
 
 function PasswordForm() {
   const t = useTranslations("Security");
   const tv = useTranslations("Validation");
-  const { pending, msg, run } = useAction();
+  const { pending, fieldErrors, setFieldErrors, run } = useAction();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
-  const [localError, setLocalError] = useState<string | null>(null);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (next.length < 8 || next.length > 128) {
-      setLocalError(tv("password"));
+      setFieldErrors({ newPassword: tv("password") });
       return;
     }
-    setLocalError(null);
     run(
-      () => changePasswordAction({ currentPassword: current, newPassword: next }, t("failed")),
+      () => changePassword({ currentPassword: current, newPassword: next }, t("failed")),
       t("passwordChanged"),
       () => {
         setCurrent("");
@@ -78,13 +78,12 @@ function PasswordForm() {
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <h3 className="font-bold">{t("passwordTitle")}</h3>
-      <Field required label={t("currentPassword")}>
+      <Field required label={t("currentPassword")} error={fieldErrors.currentPassword}>
         <Input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" dir="ltr" required />
       </Field>
-      <Field required label={t("newPassword")} error={localError ?? undefined}>
+      <Field required label={t("newPassword")} error={fieldErrors.newPassword}>
         <Input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" dir="ltr" required />
       </Field>
-      <Message msg={msg} />
       <Button type="submit" disabled={pending} className="w-fit">
         {t("change")}
       </Button>
@@ -94,7 +93,7 @@ function PasswordForm() {
 
 function EmailForm() {
   const t = useTranslations("Security");
-  const { pending, msg, run } = useAction();
+  const { pending, fieldErrors, run, router } = useAction();
   const [saved] = useState(() =>
     readDraft<{ step: 1 | 2; newEmail: string; password: string; otp: string }>("change-email"),
   );
@@ -111,19 +110,20 @@ function EmailForm() {
     e.preventDefault();
     if (step === 1) {
       run(
-        () => changeEmailRequestAction({ newEmail, password }, t("failed")),
+        () => changeEmailRequest({ newEmail, password }, t("failed")),
         t("codeSent"),
         () => setStep(2),
       );
     } else {
       run(
-        () => changeEmailAction({ newEmail, otp }, t("emailChanged")),
+        () => changeEmail({ newEmail, otp }, t("failed")),
         t("emailChanged"),
         () => {
           setStep(1);
           setNewEmail("");
           setPassword("");
           setOtp("");
+          router.refresh();
         },
       );
     }
@@ -132,19 +132,18 @@ function EmailForm() {
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <h3 className="font-bold">{t("emailTitle")}</h3>
-      <Field required label={t("newEmail")}>
+      <Field required label={t("newEmail")} error={fieldErrors.newEmail}>
         <Input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} dir="ltr" required readOnly={step === 2} />
       </Field>
       {step === 1 ? (
-        <Field required label={t("currentPassword")}>
+        <Field required label={t("currentPassword")} error={fieldErrors.password}>
           <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" dir="ltr" required />
         </Field>
       ) : (
-        <Field required label={t("otp")}>
+        <Field required label={t("otp")} error={fieldErrors.otp}>
           <Input value={otp} onChange={(e) => setOtp(e.target.value)} inputMode="numeric" maxLength={6} dir="ltr" required />
         </Field>
       )}
-      <Message msg={msg} />
       <Button type="submit" disabled={pending} className="w-fit">
         {step === 1 ? t("sendCode") : t("confirm")}
       </Button>
@@ -154,18 +153,19 @@ function EmailForm() {
 
 function PhoneForm() {
   const t = useTranslations("Security");
-  const { pending, msg, run } = useAction();
+  const { pending, fieldErrors, run, router } = useAction();
   const [newPhone, setNewPhone] = useState("");
   const [password, setPassword] = useState("");
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     run(
-      () => changePhoneAction({ newPhone, password }, t("failed")),
+      () => changePhone({ newPhone, password }, t("failed")),
       t("phoneChanged"),
       () => {
         setNewPhone("");
         setPassword("");
+        router.refresh();
       },
     );
   };
@@ -173,13 +173,12 @@ function PhoneForm() {
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <h3 className="font-bold">{t("phoneTitle")}</h3>
-      <Field required label={t("newPhone")}>
+      <Field required label={t("newPhone")} error={fieldErrors.newPhone}>
         <Input type="tel" inputMode="tel" placeholder="01012345678" value={newPhone} onChange={(e) => setNewPhone(e.target.value)} dir="ltr" required />
       </Field>
-      <Field required label={t("currentPassword")}>
+      <Field required label={t("currentPassword")} error={fieldErrors.password}>
         <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" dir="ltr" required />
       </Field>
-      <Message msg={msg} />
       <Button type="submit" disabled={pending} className="w-fit">
         {t("change")}
       </Button>

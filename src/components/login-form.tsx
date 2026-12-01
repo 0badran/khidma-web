@@ -1,21 +1,22 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import { toast } from "sonner";
+import { Link, useRouter } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/form-field";
-import { loginAction } from "@/lib/auth-actions";
+import { loginUser } from "@/lib/client-api";
 
 export function LoginForm() {
   const t = useTranslations("Login");
   const tv = useTranslations("Validation");
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [formError, setFormError] = useState<string | null>(null);
 
   const schema = z.object({
     identifier: z.string().min(1, tv("required")),
@@ -26,14 +27,25 @@ export function LoginForm() {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<Values>({ resolver: zodResolver(schema) });
 
   const onSubmit = (values: Values) => {
-    setFormError(null);
     startTransition(async () => {
-      const result = await loginAction(values, t("failed"));
-      if (result && !result.ok) setFormError(result.message);
+      const result = await loginUser(values, t("failed"));
+      if (result.ok) {
+        toast.success(result.message);
+        router.replace("/");
+        router.refresh();
+        return;
+      }
+      toast.error(result.message);
+      for (const [field, messages] of Object.entries(result.fields ?? {})) {
+        if (field in values) {
+          setError(field as keyof Values, { message: messages[0] });
+        }
+      }
     });
   };
 
@@ -53,11 +65,6 @@ export function LoginForm() {
       <Link href="/forgot-password" className="w-fit text-sm text-primary underline-offset-4 hover:underline">
         {t("forgot")}
       </Link>
-      {formError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {formError}
-        </p>
-      ) : null}
       <Button type="submit" size="lg" disabled={pending}>
         {pending ? t("submitting") : t("submit")}
       </Button>

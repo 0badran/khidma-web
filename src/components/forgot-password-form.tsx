@@ -5,15 +5,16 @@ import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/form-field";
 import { clearDraft, readDraft, writeDraft } from "@/lib/draft-store";
 import {
-  forgotPasswordRequestAction,
-  forgotPasswordResetAction,
-} from "@/lib/auth-actions";
+  forgotPasswordRequest,
+  forgotPasswordReset,
+} from "@/lib/client-api";
 
 export function ForgotPasswordForm() {
   const t = useTranslations("Forgot");
@@ -26,7 +27,6 @@ export function ForgotPasswordForm() {
     }>("forgot-password"),
   );
   const [step, setStep] = useState<1 | 2 | 3>(saved?.step ?? 1);
-  const [formError, setFormError] = useState<string | null>(null);
 
   const schema = z.object({
     email: z.email(tv("email")),
@@ -60,27 +60,30 @@ export function ForgotPasswordForm() {
   const sendCode = () => {
     startTransition(async () => {
       if (!(await trigger("email"))) return;
-      setFormError(null);
-      const result = await forgotPasswordRequestAction(getValues("email"), t("failed"));
+      const result = await forgotPasswordRequest(getValues("email"), t("failed"));
       if (!result.ok) {
-        setFormError(result.message);
+        toast.error(result.message);
+        if (result.fields?.email?.[0]) {
+          setError("email", { message: result.fields.email[0] });
+        }
         return;
       }
+      toast.success(result.message);
       setStep(2);
     });
   };
 
   const onSubmit = (v: Values) => {
-    setFormError(null);
     startTransition(async () => {
-      const result = await forgotPasswordResetAction(v, t("failed"));
+      const result = await forgotPasswordReset(v, t("failed"));
       if (result.ok) {
+        toast.success(result.message);
         setStep(3);
         return;
       }
-      setFormError(result.message);
+      toast.error(result.message);
       for (const [field, messages] of Object.entries(result.fields ?? {})) {
-        if (field === "newPassword" || field === "otp") {
+        if (field === "email" || field === "newPassword" || field === "otp") {
           setError(field, { message: messages[0] });
         }
       }
@@ -90,7 +93,7 @@ export function ForgotPasswordForm() {
   if (step === 3) {
     return (
       <div className="flex flex-col gap-4">
-        <p role="status" className="text-sm text-green-600">
+        <p role="status" className="text-sm font-medium text-foreground">
           {t("done")}
         </p>
         <Link href="/login" className="text-primary underline-offset-4 hover:underline">
@@ -126,11 +129,6 @@ export function ForgotPasswordForm() {
           </Button>
         </>
       )}
-      {formError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {formError}
-        </p>
-      ) : null}
     </form>
   );
 }

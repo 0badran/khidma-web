@@ -1,7 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { Link, redirect } from "@/i18n/navigation";
 import { AccountForm } from "@/components/account-form";
-import { getCategories, getGovernorates } from "@/lib/api";
+import { getCategories, getGovernorates, MaintenanceError } from "@/lib/api";
 import { getMe } from "@/lib/session";
 
 export default async function AccountPage() {
@@ -12,10 +12,18 @@ export default async function AccountPage() {
     return redirect({ href: "/login", locale });
   }
 
-  const [categories, governorates] = await Promise.all([
-    getCategories(locale),
-    getGovernorates(locale),
-  ]);
+  let categories, governorates;
+  try {
+    [categories, governorates] = await Promise.all([
+      getCategories(locale),
+      getGovernorates(locale),
+    ]);
+  } catch (error) {
+    if (error instanceof MaintenanceError) {
+      return redirect({ href: "/maintenance", locale });
+    }
+    throw error;
+  }
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 p-4 py-8">

@@ -3,8 +3,9 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { deleteRatingAction } from "@/lib/account-actions";
+import { deleteRating } from "@/lib/client-api";
 
 export function DeleteRatingButton({
   providerId,
@@ -17,16 +18,21 @@ export function DeleteRatingButton({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const onDelete = () => {
-    setError(null);
     startTransition(async () => {
-      const result = await deleteRatingAction(providerId, ratingId, t("deleteFailed"));
+      const result = await deleteRating(providerId, ratingId, t("deleteFailed"));
       if (result.ok) {
+        toast.success(result.message);
         router.refresh();
-      } else {
-        setError(result.message);
+        return;
+      }
+      toast.error(result.message);
+      if (result.code === "RATING_NOT_FOUND") {
+        router.refresh();
+      } else if (result.code === "UNAUTHORIZED" || result.code === "REFRESH_INVALID") {
+        router.replace("/login");
+        router.refresh();
       }
     });
   };
@@ -47,7 +53,6 @@ export function DeleteRatingButton({
           {t("delete")}
         </Button>
       )}
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
     </div>
   );
 }

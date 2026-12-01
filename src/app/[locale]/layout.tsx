@@ -1,29 +1,25 @@
-import type { Metadata, Viewport } from "next";
-import { Cairo, Geist } from "next/font/google";
-import { notFound } from "next/navigation";
-import { hasLocale, NextIntlClientProvider } from "next-intl";
-import { routing } from "@/i18n/routing";
-import { DirectionProvider } from "@/components/ui/direction";
 import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
+import { DirectionProvider } from "@/components/ui/direction";
+import { Toaster } from "@/components/ui/sonner";
+import { routing } from "@/i18n/routing";
 import { getTheme, themeToCss } from "@/lib/theme";
+import type { Metadata, Viewport } from "next";
+import { hasLocale, NextIntlClientProvider } from "next-intl";
+import { Cairo } from "next/font/google";
+import { notFound } from "next/navigation";
 import "../globals.css";
-
-const geist = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
 
 const cairo = Cairo({
   variable: "--font-cairo",
-  subsets: ["arabic", "latin"],
-  weight: ["300", "400", "500", "700", "800"],
+  subsets: ["arabic"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: { default: "Khidma", template: "%s | Khidma" },
-  description: "Book home services with trusted providers",
-  appleWebApp: { capable: true, title: "Khidma", statusBarStyle: "default" },
+  title: { default: "خدمة", template: "%s | خدمة" },
+  description: "احجز خدمات الصيانة المنزلية بسهولة",
+  appleWebApp: { capable: true, title: "خدمة", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
@@ -46,15 +42,15 @@ export default async function RootLayout({
     notFound();
   }
 
-  const direction = locale === "ar" ? "rtl" : "ltr";
+  const direction = "rtl";
   const theme = await getTheme();
 
   return (
     <html
-      lang={locale}
+      lang="ar"
       dir={direction}
       suppressHydrationWarning
-      className={`${geist.variable} ${cairo.variable} h-full antialiased`}
+      className={`${cairo.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         {theme ? (
@@ -68,6 +64,7 @@ export default async function RootLayout({
             <NextIntlClientProvider>
               <SiteHeader />
               {children}
+              <Toaster position="top-center" dir={direction} richColors />
             </NextIntlClientProvider>
           </DirectionProvider>
         </ThemeProvider>

@@ -8,7 +8,7 @@ import { DeleteRatingButton } from "@/components/delete-rating-button";
 import { RatingForm } from "@/components/rating-form";
 import { getAccessToken, getSessionUser } from "@/lib/session";
 import { StarRating } from "@/components/star-rating";
-import { getProvider, getRatings, MaintenanceError, pick } from "@/lib/api";
+import { getProvider, getRatings, MaintenanceError } from "@/lib/api";
 import { PhoneIcon, WhatsappLogoIcon, StarIcon } from "@phosphor-icons/react/dist/ssr";
 
 export default async function ProviderPage({
@@ -48,11 +48,10 @@ export default async function ProviderPage({
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-bold">{provider.name}</h1>
           <Badge variant="secondary" className="w-fit">
-            {pick(locale, provider.categoryNameAr, provider.categoryNameEn)}
+            {provider.categoryNameAr}
           </Badge>
           <div className="text-sm text-muted-foreground">
-            {pick(locale, provider.cityNameAr, provider.cityNameEn)}،{" "}
-            {pick(locale, provider.governorateNameAr, provider.governorateNameEn)}
+            {provider.cityNameAr}، {provider.governorateNameAr}
           </div>
           <div className="flex flex-wrap gap-x-4 text-sm">
             {provider.age != null ? <span>{t("age", { age: provider.age })}</span> : null}

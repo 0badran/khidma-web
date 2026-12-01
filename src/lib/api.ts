@@ -1,4 +1,10 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+import {
+  ApiError,
+  backendUrl,
+  isApiErrorEnvelope,
+  isApiSuccessEnvelope,
+  type PaginationMeta,
+} from "@/lib/api-contract";
 
 export class MaintenanceError extends Error {}
 
@@ -77,28 +83,53 @@ export type ProviderFilters = {
 async function apiGet<T>(
   path: string,
   locale: string,
-  revalidate = 60,
-): Promise<T | null> {
-  if (!API_URL) throw new Error("NEXT_PUBLIC_API_URL is not set");
-  const res = await fetch(`${API_URL}${path}`, {
-    headers: { "Accept-Language": locale },
-    next: { revalidate },
+  options: { revalidate?: number; token?: string } = {},
+): Promise<{ data: T; meta?: PaginationMeta } | null> {
+  const url = backendUrl(path);
+  if (!url) throw new Error("NEXT_PUBLIC_API_URL is not set");
+  const { revalidate = 60, token } = options;
+  const res = await fetch(url, {
+    headers: {
+      "Accept-Language": locale,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    ...(token ? { cache: "no-store" as const } : { next: { revalidate } }),
   });
   if (res.status === 503) throw new MaintenanceError();
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`API ${path} failed with ${res.status}`);
-  return (await res.json()) as T;
+
+  const json: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    if (isApiErrorEnvelope(json)) {
+      if (json.error.code === "MAINTENANCE_MODE") throw new MaintenanceError();
+      throw new ApiError(
+        res.status,
+        json.error.code,
+        json.message || json.error.message,
+        json.error.fields,
+      );
+    }
+    throw new ApiError(res.status, "HTTP_ERROR", `API ${path} failed with ${res.status}`);
+  }
+  if (!isApiSuccessEnvelope<T>(json)) {
+    throw new ApiError(
+      res.status,
+      "INVALID_RESPONSE",
+      `API ${path} returned an invalid response envelope`,
+    );
+  }
+  return { data: json.data, meta: json.meta };
 }
 
 export async function getCategories(locale: string) {
-  const data = await apiGet<{ categories: Category[] }>("/api/categories", locale);
-  return data?.categories ?? [];
+  const res = await apiGet<Category[]>("/categories", locale);
+  return res?.data ?? [];
 }
 
 export async function getBanners(locale: string) {
   try {
-    const data = await apiGet<{ banners: Banner[] }>("/api/banners", locale);
-    return data?.banners ?? [];
+    const res = await apiGet<Banner[]>("/banners", locale);
+    return res?.data ?? [];
   } catch (error) {
     if (error instanceof MaintenanceError) throw error;
     // Older API versions have no banners route. The home page then uses its built-in banners.
@@ -107,11 +138,8 @@ export async function getBanners(locale: string) {
 }
 
 export async function getGovernorates(locale: string) {
-  const data = await apiGet<{ governorates: Governorate[] }>(
-    "/api/governorates",
-    locale,
-  );
-  return data?.governorates ?? [];
+  const res = await apiGet<Governorate[]>("/governorates", locale);
+  return res?.data ?? [];
 }
 
 export async function getProviders(locale: string, filters: ProviderFilters = {}) {
@@ -119,35 +147,39 @@ export async function getProviders(locale: string, filters: ProviderFilters = {}
   for (const [key, value] of Object.entries(filters)) {
     if (value !== undefined && value !== "") params.set(key, String(value));
   }
-  const data = await apiGet<{ providers: Provider[]; page: number; limit: number }>(
-    `/api/providers?${params}`,
-    locale,
-  );
-  return data ?? { providers: [], page: 1, limit: filters.limit ?? 20 };
+  const res = await apiGet<Provider[]>(`/providers?${params}`, locale);
+  return {
+    providers: res?.data ?? [],
+    meta: res?.meta ?? {
+      page: filters.page ?? 1,
+      limit: filters.limit ?? 20,
+      total: 0,
+      totalPages: 0,
+    },
+  };
 }
 
 export async function getProvider(locale: string, id: string) {
-  const data = await apiGet<{ provider: ProviderDetails }>(
-    `/api/providers/${encodeURIComponent(id)}`,
+  const res = await apiGet<ProviderDetails>(
+    `/providers/${encodeURIComponent(id)}`,
     locale,
   );
-  return data?.provider ?? null;
+  return res?.data ?? null;
 }
 
 export async function getRatings(locale: string, id: string, token?: string) {
-  const path = `/api/providers/${encodeURIComponent(id)}/ratings`;
+  const path = `/providers/${encodeURIComponent(id)}/ratings`;
   if (token) {
     // The "mine" flag depends on who is signed in, so this read is never cached.
-    if (!API_URL) throw new Error("NEXT_PUBLIC_API_URL is not set");
-    const res = await fetch(`${API_URL}${path}`, {
-      headers: { "Accept-Language": locale, Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    });
-    if (res.status === 503) throw new MaintenanceError();
-    if (res.ok) return ((await res.json()) as { ratings: Rating[] }).ratings ?? [];
+    try {
+      const res = await apiGet<Rating[]>(path, locale, { token });
+      return res?.data ?? [];
+    } catch (error) {
+      if (error instanceof MaintenanceError) throw error;
+    }
   }
-  const data = await apiGet<{ ratings: Rating[] }>(path, locale);
-  return data?.ratings ?? [];
+  const res = await apiGet<Rating[]>(path, locale);
+  return res?.data ?? [];
 }
 
 export function pick(locale: string, ar: string, en: string) {
@@ -161,10 +193,8 @@ export async function getCities(locale: string, query: CityQuery = {}) {
   for (const [key, value] of Object.entries(query)) {
     if (value) params.set(key, value);
   }
-  const data = await apiGet<{ cities: City[] }>(
-    `/api/cities?${params}`,
-    locale,
-    3600,
-  );
-  return data?.cities ?? [];
+  const res = await apiGet<City[]>(`/cities?${params}`, locale, {
+    revalidate: 3600,
+  });
+  return res?.data ?? [];
 }

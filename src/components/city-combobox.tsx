@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useLocale } from "next-intl";
+import { isApiSuccessEnvelope } from "@/lib/api-contract";
 import {
   Combobox,
   ComboboxContent,
@@ -32,6 +32,8 @@ export function CityCombobox({
   emptyText,
   ariaLabel,
   className,
+  disabled = false,
+  defaultLabel,
 }: {
   cityId: string;
   governorateId?: string;
@@ -40,23 +42,25 @@ export function CityCombobox({
   emptyText: string;
   ariaLabel: string;
   className?: string;
+  disabled?: boolean;
+  defaultLabel?: string;
 }) {
-  const locale = useLocale();
   const [selected, setSelected] = useState<CityChoice | null>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<CityChoice[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const toChoice = (c: ApiCity, withGovernorate: boolean): CityChoice => {
-    const city = locale === "ar" ? c.nameAr : c.nameEn;
-    const gov = locale === "ar" ? c.governorateNameAr : c.governorateNameEn;
-    return {
-      id: String(c.id),
-      governorateId: String(c.governorateId),
-      label: withGovernorate ? `${city}${locale === "ar" ? "،" : ","} ${gov}` : city,
-    };
-  };
+  const toChoice = (c: ApiCity, withGovernorate: boolean): CityChoice => ({
+    id: String(c.id),
+    governorateId: String(c.governorateId),
+    label: withGovernorate ? `${c.nameAr}، ${c.governorateNameAr}` : c.nameAr,
+  });
+
+  const fixedChoice: CityChoice | null =
+    disabled && cityId && defaultLabel
+      ? { id: cityId, governorateId: governorateId ?? "", label: defaultLabel }
+      : null;
 
   // The parent cleared the city: reset the field.
   if (!cityId && selected) {
@@ -66,15 +70,16 @@ export function CityCombobox({
 
   // The parent set a city this field has not seen (a restored draft or the saved profile): look up its name.
   useEffect(() => {
-    if (!cityId || selected?.id === cityId) return;
+    if ((disabled && defaultLabel) || !cityId || selected?.id === cityId) return;
     const controller = new AbortController();
     void (async () => {
       try {
-        const params = new URLSearchParams({ id: cityId, locale });
+        const params = new URLSearchParams({ id: cityId, locale: "ar" });
         const res = await fetch(`/api/cities?${params}`, { signal: controller.signal });
         if (!res.ok) return;
-        const data = (await res.json()) as { cities: ApiCity[] };
-        const found = data.cities[0];
+        const json: unknown = await res.json().catch(() => null);
+        if (!isApiSuccessEnvelope<ApiCity[]>(json)) return;
+        const found = json.data[0];
         if (!found) return;
         const choice = toChoice(found, true);
         setSelected(choice);
@@ -85,23 +90,24 @@ export function CityCombobox({
     })();
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cityId, locale]);
+  }, [cityId, disabled, defaultLabel]);
 
   const searching = !selected || query !== selected.label;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || disabled) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const params = new URLSearchParams({ locale });
+        const params = new URLSearchParams({ locale: "ar" });
         if (governorateId) params.set("governorateId", governorateId);
         if (searching && query) params.set("q", query);
         const res = await fetch(`/api/cities?${params}`, { signal: controller.signal });
         if (!res.ok) throw new Error("lookup failed");
-        const data = (await res.json()) as { cities: ApiCity[] };
-        setItems(data.cities.map((c) => toChoice(c, !governorateId)));
+        const json: unknown = await res.json().catch(() => null);
+        if (!isApiSuccessEnvelope<ApiCity[]>(json)) throw new Error("lookup failed");
+        setItems(json.data.map((c) => toChoice(c, !governorateId)));
       } catch (error) {
         if ((error as Error).name !== "AbortError") setItems([]);
       } finally {
@@ -113,29 +119,40 @@ export function CityCombobox({
       controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, query, governorateId, locale]);
+  }, [open, query, governorateId, disabled]);
+
+  const activeValue = fixedChoice ?? (cityId ? selected : null);
+  const activeInput = fixedChoice ? fixedChoice.label : query;
 
   return (
     <Combobox
       items={items}
       filter={null}
-      value={cityId ? selected : null}
+      disabled={disabled}
+      value={activeValue}
       onValueChange={(value: CityChoice | null) => {
+        if (disabled) return;
         setSelected(value);
         setQuery(value?.label ?? "");
         onSelect(value);
       }}
-      inputValue={query}
-      onInputValueChange={(value) => setQuery(value)}
-      open={open}
-      onOpenChange={setOpen}
+      inputValue={activeInput}
+      onInputValueChange={(value) => {
+        if (!disabled) setQuery(value);
+      }}
+      open={disabled ? false : open}
+      onOpenChange={(next) => {
+        if (!disabled) setOpen(next);
+      }}
       itemToStringLabel={(item: CityChoice) => item.label}
       isItemEqualToValue={(a: CityChoice, b: CityChoice) => a.id === b.id}
     >
       <ComboboxInput
         placeholder={placeholder}
         aria-label={ariaLabel}
-        showClear={Boolean(cityId)}
+        disabled={disabled}
+        showTrigger={!disabled}
+        showClear={Boolean(cityId) && !disabled}
         className={className}
       />
       <ComboboxContent>

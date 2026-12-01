@@ -1,13 +1,12 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { backendUrl, isApiSuccessEnvelope } from "@/lib/api-contract";
 import {
   ACCESS_COOKIE,
   REFRESH_COOKIE,
   accessCookieOptions,
   refreshCookieOptions,
 } from "@/lib/session-cookies";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export type SessionUser = {
   id: number;
@@ -44,19 +43,8 @@ export async function getRefreshToken() {
 }
 
 export async function getSessionUser(): Promise<SessionUser | null> {
-  const token = await getAccessToken();
-  if (!token || !API_URL) return null;
-  try {
-    const res = await fetch(`${API_URL}/api/auth/me`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { user: SessionUser };
-    return data.user;
-  } catch {
-    return null;
-  }
+  const me = await getMe();
+  return me?.user ?? null;
 }
 
 export type ProviderProfile = {
@@ -69,37 +57,44 @@ export type ProviderProfile = {
   isActive: boolean;
 };
 
+type MeResponse = {
+  user: SessionUser;
+  provider?: ProviderProfile;
+  city?: { id: number; governorateId: number } | null;
+};
+
 export async function getMe(): Promise<{
   user: SessionUser;
   provider: ProviderProfile | null;
   city: { id: number; governorateId: number } | null;
 } | null> {
   const token = await getAccessToken();
-  if (!token || !API_URL) return null;
+  const url = backendUrl("/auth/me");
+  if (!token || !url) return null;
   try {
-    const res = await fetch(`${API_URL}/api/auth/me`, {
+    const res = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as {
-      user: SessionUser;
-      provider?: ProviderProfile;
-      city?: { id: number; governorateId: number } | null;
+    const json: unknown = await res.json().catch(() => null);
+    if (!isApiSuccessEnvelope<MeResponse>(json) || !json.data?.user) return null;
+    return {
+      user: json.data.user,
+      provider: json.data.provider ?? null,
+      city: json.data.city ?? null,
     };
-    return { user: data.user, provider: data.provider ?? null, city: data.city ?? null };
   } catch {
     return null;
   }
 }
 
-// Used by server actions: the access token may have expired while the user
-// sat on a form. Trade the refresh token for a new pair and store it.
 export async function refreshSession(): Promise<string | null> {
   const refresh = await getRefreshToken();
-  if (!refresh || !API_URL) return null;
+  const url = backendUrl("/auth/refresh");
+  if (!refresh || !url) return null;
   try {
-    const res = await fetch(`${API_URL}/api/auth/refresh`, {
+    const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refreshToken: refresh }),
@@ -109,13 +104,16 @@ export async function refreshSession(): Promise<string | null> {
       if (res.status === 401) await clearSessionCookies();
       return null;
     }
-    const tokens = (await res.json()) as {
-      token: string;
-      refreshToken: string;
-      expiresIn: number;
-    };
-    await setSessionCookies(tokens);
-    return tokens.token;
+    const json: unknown = await res.json().catch(() => null);
+    if (
+      !isApiSuccessEnvelope<{ token: string; refreshToken: string; expiresIn: number }>(
+        json,
+      )
+    ) {
+      return null;
+    }
+    await setSessionCookies(json.data);
+    return json.data.token;
   } catch {
     return null;
   }

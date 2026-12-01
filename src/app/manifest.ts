@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+import { backendUrl, isApiSuccessEnvelope } from "@/lib/api-contract";
 
 type PublicSettings = {
   appName?: string;
@@ -8,12 +7,15 @@ type PublicSettings = {
 };
 
 async function getSettings(): Promise<PublicSettings | null> {
-  if (!API_URL) return null;
+  const url = backendUrl("/settings/public");
+  if (!url) return null;
   try {
-    const res = await fetch(`${API_URL}/api/settings/public`, {
+    const res = await fetch(url, {
       next: { revalidate: 300 },
     });
-    return res.ok ? ((await res.json()) as PublicSettings) : null;
+    if (!res.ok) return null;
+    const json: unknown = await res.json().catch(() => null);
+    return isApiSuccessEnvelope<PublicSettings>(json) ? json.data : null;
   } catch {
     return null;
   }

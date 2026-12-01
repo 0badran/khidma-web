@@ -4,14 +4,16 @@ import { useEffect, useState, useTransition } from "react";
 import { useForm, useWatch, type FieldErrors } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useLocale, useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
+import { Link, useRouter } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CityCombobox } from "@/components/city-combobox";
 import { Field } from "@/components/form-field";
 import { FormSelect } from "@/components/form-select";
-import { registerAction, requestRegisterOtp, verifyRegisterOtp } from "@/lib/auth-actions";
+import { SUPPORTED_LOCATION } from "@/lib/api-contract";
+import { registerUser, requestRegisterOtp, verifyRegisterOtp } from "@/lib/client-api";
 import { clearDraft, readDraft, writeDraft } from "@/lib/draft-store";
 
 type Option = { id: number; nameAr: string; nameEn: string };
@@ -25,6 +27,8 @@ const DRAFT_KEY = "register";
 // again at the email step.
 const PROOF_KEEP_MS = 29 * 60 * 1000;
 const SESSION_KEY = "khidma-register";
+const FIXED_GOV_ID = String(SUPPORTED_LOCATION.governorateId);
+const FIXED_CITY_ID = String(SUPPORTED_LOCATION.cityId);
 const SAFE_FIELDS = [
   "role",
   "email",
@@ -43,8 +47,8 @@ const EMPTY_VALUES = {
   birthDate: "",
   otp: "",
   categoryId: "",
-  governorateId: "",
-  cityId: "",
+  governorateId: FIXED_GOV_ID,
+  cityId: FIXED_CITY_ID,
 } as const;
 
 export function RegisterForm({
@@ -56,24 +60,20 @@ export function RegisterForm({
 }) {
   const t = useTranslations("Register");
   const tv = useTranslations("Validation");
-  const locale = useLocale();
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [saved] = useState(() =>
     readDraft<{ step: Step; values: Values }>(DRAFT_KEY),
   );
   const [step, setStep] = useState<Step>(saved?.step ?? "email");
-  const [formError, setFormError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const [proof, setProof] = useState<{ token: string; at: number } | null>(null);
-  const [resent, setResent] = useState(false);
 
   useEffect(() => {
     if (cooldown <= 0) return;
     const id = setTimeout(() => setCooldown((c) => c - 1), 1000);
     return () => clearTimeout(id);
   }, [cooldown]);
-
-  const name = (o: Option) => (locale === "ar" ? o.nameAr : o.nameEn);
 
   const schema = z
     .object({
@@ -110,7 +110,9 @@ export function RegisterForm({
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: saved?.values ?? EMPTY_VALUES,
+    defaultValues: saved?.values
+      ? { ...saved.values, governorateId: FIXED_GOV_ID, cityId: FIXED_CITY_ID }
+      : EMPTY_VALUES,
   });
   const role = useWatch({ control, name: "role" });
   const allValues = useWatch({ control });
@@ -132,7 +134,12 @@ export function RegisterForm({
       // Applied on the next tick. The storage was already read above, before
       // the effect below rewrites it.
       setTimeout(() => {
-        reset({ ...EMPTY_VALUES, ...stored });
+        reset({
+          ...EMPTY_VALUES,
+          ...stored,
+          governorateId: FIXED_GOV_ID,
+          cityId: FIXED_CITY_ID,
+        });
         if (fresh) {
           setProof({ token: verified.token, at: verified.at });
           // The password is never stored, so the user returns to the first
@@ -169,19 +176,30 @@ export function RegisterForm({
   const total = isProvider ? 3 : 2;
   const current = { email: 1, code: 1, details: 2, work: 3 }[step];
 
+  const hasSupportedGov = governorates.some(
+    (g) => g.id === SUPPORTED_LOCATION.governorateId,
+  );
+  const governorateOptions = [
+    ...governorates.map((g) => ({ value: String(g.id), label: g.nameAr })),
+    ...(hasSupportedGov
+      ? []
+      : [{ value: FIXED_GOV_ID, label: SUPPORTED_LOCATION.governorateNameAr }]),
+  ];
+
   // Stage 1: only the email. A taken email is reported right here.
   const submitEmail = async () => {
     if (!(await trigger("email"))) return;
-    setFormError(null);
     startTransition(async () => {
       const result = await requestRegisterOtp(getValues("email"), t("failed"));
       if (!result.ok) {
-        setError("email", { message: result.message });
+        toast.error(result.message);
+        const fieldMsg = result.fields?.email?.[0] ?? result.message;
+        setError("email", { message: fieldMsg });
         return;
       }
+      toast.success(result.message);
       setStep("code");
       setCooldown(60);
-      setResent(false);
       setTimeout(() => document.querySelector<HTMLInputElement>("input[name=otp]")?.focus(), 50);
     });
   };
@@ -189,15 +207,14 @@ export function RegisterForm({
   const resendCode = () => {
     if (cooldown > 0) return;
     startTransition(async () => {
-      setFormError(null);
       clearErrors("otp");
       const result = await requestRegisterOtp(getValues("email"), t("failed"));
       if (!result.ok) {
-        setFormError(result.message);
+        toast.error(result.message);
         return;
       }
+      toast.success(result.message);
       setValue("otp", "");
-      setResent(true);
       setCooldown(60);
     });
   };
@@ -209,18 +226,20 @@ export function RegisterForm({
       setError("otp", { message: tv("otp") });
       return;
     }
-    setFormError(null);
     startTransition(async () => {
       const result = await verifyRegisterOtp(getValues("email"), otp, t("failed"));
       if (!result.ok) {
-        setError("otp", { message: result.message });
+        toast.error(result.message);
+        setError("otp", { message: result.fields?.otp?.[0] ?? result.message });
         return;
       }
-      if (!result.token) {
-        setFormError(t("failed"));
+      const token = result.data?.verificationToken;
+      if (!token) {
+        toast.error(t("failed"));
         return;
       }
-      setProof({ token: result.token, at: Date.now() });
+      toast.success(result.message);
+      setProof({ token, at: Date.now() });
       setValue("otp", "");
       setStep("details");
     });
@@ -250,7 +269,6 @@ export function RegisterForm({
   };
 
   const onSubmit = (v: Values) => {
-    setFormError(null);
     if (!proof) {
       setStep("email");
       return;
@@ -262,15 +280,14 @@ export function RegisterForm({
       email: v.email,
       password: v.password,
       verificationToken: proof.token,
+      cityId: SUPPORTED_LOCATION.cityId,
     };
-    if (v.role === "provider") body.birthDate = v.birthDate;
     if (v.role === "provider") {
+      body.birthDate = v.birthDate;
       body.categoryId = Number(v.categoryId);
-      body.cityId = Number(v.cityId);
     }
     startTransition(async () => {
-      const result = await registerAction(body, t("failed"));
-      if (!result) return;
+      const result = await registerUser(body, t("failed"));
       if (result.ok) {
         clearDraft(DRAFT_KEY);
         try {
@@ -278,9 +295,16 @@ export function RegisterForm({
         } catch {
           // Nothing to clear.
         }
+        toast.success(result.message);
+        router.replace("/");
+        router.refresh();
         return;
       }
-      setFormError(result.message);
+      toast.error(result.message);
+      if (result.code === "CITY_OUT_OF_SUPPORT") {
+        setValue("governorateId", FIXED_GOV_ID);
+        setValue("cityId", FIXED_CITY_ID);
+      }
       if (result.fields?.verificationToken) {
         // The email proof expired or was refused: verify the email again.
         setProof(null);
@@ -296,10 +320,15 @@ export function RegisterForm({
       }
       // A problem in an earlier stage sends the user back to fix it.
       const failed = fieldErrors.map(([field]) => field);
-      if (failed.some((f) => f === "categoryId" || f === "cityId")) setStep("work");
-      else if (failed.includes("email")) setStep("email");
-      else if (failed.includes("otp")) setStep("code");
-      else if (failed.length) setStep("details");
+      if (failed.some((f) => f === "categoryId" || f === "cityId")) {
+        setStep(v.role === "provider" ? "work" : "details");
+      } else if (failed.includes("email")) {
+        setStep("email");
+      } else if (failed.includes("otp")) {
+        setStep("code");
+      } else if (failed.length) {
+        setStep("details");
+      }
     });
   };
 
@@ -307,9 +336,7 @@ export function RegisterForm({
   const startOver = () => {
     reset(EMPTY_VALUES);
     setProof(null);
-    setFormError(null);
     setCooldown(0);
-    setResent(false);
     clearDraft(DRAFT_KEY);
     try {
       sessionStorage.removeItem(SESSION_KEY);
@@ -332,6 +359,33 @@ export function RegisterForm({
     <p className="text-sm text-muted-foreground">{t("stepOf", { current, total })}</p>
   );
 
+  const locationFields = (
+    <>
+      <Field label={t("governorate")}>
+        <FormSelect
+          disabled
+          value={governorateId}
+          ariaLabel={t("governorate")}
+          onValueChange={() => {}}
+          options={governorateOptions}
+        />
+      </Field>
+      <Field required label={t("city")} error={errors.cityId?.message}>
+        <CityCombobox
+          disabled
+          cityId={cityId}
+          governorateId={governorateId}
+          defaultLabel={SUPPORTED_LOCATION.cityNameAr}
+          onSelect={() => {}}
+          placeholder={t("citySearch")}
+          emptyText={t("cityEmpty")}
+          ariaLabel={t("city")}
+        />
+      </Field>
+      <p className="text-xs text-muted-foreground">{t("nabrouhOnlyNotice")}</p>
+    </>
+  );
+
   if (step === "email" || step === "code") {
     const codeOpen = step === "code";
     return (
@@ -344,20 +398,20 @@ export function RegisterForm({
         className="flex flex-col gap-4"
       >
         {progress}
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-medium">{t("role")}</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {(["customer", "provider"] as const).map((value) => (
-                <label
-                  key={value}
-                  className="flex cursor-pointer items-center gap-2 border p-3 text-sm has-checked:border-primary has-checked:bg-muted"
-                >
-                  <input type="radio" value={value} disabled={codeOpen} {...register("role")} />
-                  {t(value)}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">{t("role")}</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {(["customer", "provider"] as const).map((value) => (
+              <label
+                key={value}
+                className="flex cursor-pointer items-center gap-2 border p-3 text-sm has-checked:border-primary has-checked:bg-muted"
+              >
+                <input type="radio" value={value} disabled={codeOpen} {...register("role")} />
+                {t(value)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <Field required label={t("email")} error={errors.email?.message}>
           <Input
             type="email"
@@ -392,16 +446,6 @@ export function RegisterForm({
             </div>
           </div>
         </div>
-        {formError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {formError}
-          </p>
-        ) : null}
-        {codeOpen && resent && !formError ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            {t("resent")}
-          </p>
-        ) : null}
         <Button type="submit" size="lg" disabled={pending}>
           {codeOpen
             ? pending
@@ -448,45 +492,12 @@ export function RegisterForm({
             onValueChange={(next) => setValue("categoryId", next, { shouldValidate: true })}
             options={[
               { value: "", label: t("choose") },
-              ...categories.map((c) => ({ value: String(c.id), label: name(c) })),
+              ...categories.map((c) => ({ value: String(c.id), label: c.nameAr })),
             ]}
           />
         </Field>
-        <Field label={t("governorateOptional")}>
-          <FormSelect
-            value={governorateId}
-            ariaLabel={t("governorateOptional")}
-            onValueChange={(next) => {
-              setValue("governorateId", next);
-              if (next && getValues("cityId")) setValue("cityId", "");
-            }}
-            options={[
-              { value: "", label: t("allGovernorates") },
-              ...governorates.map((g) => ({ value: String(g.id), label: name(g) })),
-            ]}
-          />
-        </Field>
-        <Field required label={t("city")} error={errors.cityId?.message}>
-          <CityCombobox
-            cityId={cityId}
-            governorateId={governorateId}
-            onSelect={(city) => {
-              setValue("cityId", city?.id ?? "", { shouldValidate: true });
-              if (city) {
-                setValue("governorateId", city.governorateId);
-              }
-            }}
-            placeholder={t("citySearch")}
-            emptyText={t("cityEmpty")}
-            ariaLabel={t("city")}
-          />
-        </Field>
+        {locationFields}
         <p className="text-xs text-muted-foreground">{t("profileLater")}</p>
-        {formError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {formError}
-          </p>
-        ) : null}
         <Button type="submit" size="lg" disabled={pending}>
           {pending ? t("submitting") : t("submit")}
         </Button>
@@ -534,11 +545,7 @@ export function RegisterForm({
       <Field required label={t("password")} error={errors.password?.message}>
         <Input type="password" {...register("password")} autoComplete="new-password" dir="ltr" />
       </Field>
-      {formError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {formError}
-        </p>
-      ) : null}
+      {isProvider ? null : locationFields}
       <Button type="submit" size="lg" disabled={pending}>
         {pending ? t("submitting") : isProvider ? t("next") : t("submit")}
       </Button>
