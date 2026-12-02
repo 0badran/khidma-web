@@ -6,7 +6,7 @@ import { getMe } from "@/lib/session";
 
 export default async function AccountPage() {
   const locale = await getLocale();
-  const t = await getTranslations("Account");
+  const t = await getTranslations();
   const me = await getMe();
   if (!me || me.user.role === "admin") {
     return redirect({ href: "/login", locale });
@@ -26,17 +26,17 @@ export default async function AccountPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 p-4 py-8">
-      <h1 className="text-2xl font-bold">{t("title")}</h1>
+    <main className="container flex max-w-md flex-1 flex-col gap-6 py-8">
+      <h1 className="text-2xl font-bold">{t("Account.title")}</h1>
       {me.provider ? (
         <>
           {me.provider.isActive ? null : (
             <p role="alert" className="border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-              {t("inactive")}
+              {t("Account.inactive")}
             </p>
           )}
           <Link href={`/providers/${me.user.id}`} className="w-fit text-sm text-primary underline-offset-4 hover:underline">
-            {t("viewPublic")}
+            {t("Account.viewPublic")}
           </Link>
         </>
       ) : null}

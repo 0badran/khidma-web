@@ -7,7 +7,7 @@ import { StarRating } from "@/components/star-rating";
 import type { Provider } from "@/lib/api";
 
 export async function ProviderCard({ provider }: { provider: Provider }) {
-  const t = await getTranslations("Provider");
+  const t = await getTranslations();
   return (
     <Link href={`/providers/${provider.id}`} className="block">
       <Card className="h-full transition-colors hover:bg-muted/50">
@@ -30,7 +30,7 @@ export async function ProviderCard({ provider }: { provider: Provider }) {
             <StarRating value={provider.avgRating} count={provider.ratingsCount} />
             {provider.yearsOfExperience != null ? (
               <div className="text-xs text-muted-foreground">
-                {t("experience", { years: provider.yearsOfExperience })}
+                {t("Provider.experience", { years: provider.yearsOfExperience })}
               </div>
             ) : null}
           </div>

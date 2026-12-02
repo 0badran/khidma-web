@@ -1,5 +1,5 @@
 {
-  "i18n-mage.i18nFeatures.framework": "none",
+  "i18n-mage.i18nFeatures.framework": "auto",
   "i18n-mage.workspace.languagePath": "messages",
   "i18n-mage.writeRules.keyStyle": "camelCase",
   "i18n-mage.writeRules.indentType": "space",

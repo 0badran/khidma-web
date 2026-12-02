@@ -2,6 +2,8 @@ import {
   isApiSuccessEnvelope,
   parseErrorEnvelope,
   type ApiResult,
+  type LocationCheckRequest,
+  type LocationCheckResponseData,
 } from "@/lib/api-contract";
 
 export type UploadSignature = {
@@ -43,22 +45,6 @@ async function requestJson<T = unknown>(
   }
 }
 
-export function requestRegisterOtp(email: string, fallback: string) {
-  return requestJson<null>("/api/auth/register/request-otp", {
-    method: "POST",
-    body: { email },
-    fallback,
-  });
-}
-
-export function verifyRegisterOtp(email: string, otp: string, fallback: string) {
-  return requestJson<{ verificationToken: string }>("/api/auth/register/verify-otp", {
-    method: "POST",
-    body: { email, otp },
-    fallback,
-  });
-}
-
 export function registerUser(body: Record<string, unknown>, fallback: string) {
   return requestJson<{ user: { id: number; role: string } }>("/api/auth/register", {
     method: "POST",
@@ -68,7 +54,7 @@ export function registerUser(body: Record<string, unknown>, fallback: string) {
 }
 
 export function loginUser(
-  body: { identifier: string; password: string },
+  body: { phone: string; password: string },
   fallback: string,
 ) {
   return requestJson<{ user: { id: number; role: string } }>("/api/auth/login", {
@@ -201,6 +187,17 @@ export function changePhone(
   fallback: string,
 ) {
   return requestJson<{ phone: string }>("/api/auth/change-phone", {
+    method: "POST",
+    body,
+    fallback,
+  });
+}
+
+export function checkLocation(
+  body: LocationCheckRequest,
+  fallback: string,
+) {
+  return requestJson<LocationCheckResponseData>("/api/locations/check", {
     method: "POST",
     body,
     fallback,

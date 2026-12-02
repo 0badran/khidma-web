@@ -25,7 +25,7 @@ export type HeroSlide = {
 };
 
 export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
-  const t = useTranslations("Hero");
+  const t = useTranslations();
   const dir = "rtl";
   const [api, setApi] = useState<CarouselApi>();
   const [current, setCurrent] = useState(0);
@@ -45,7 +45,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
       setApi={setApi}
       opts={{ loop: true, direction: dir }}
       plugins={[Autoplay({ delay: 5000, stopOnInteraction: false, stopOnMouseEnter: true })]}
-      aria-label={t("label")}
+      aria-label={t("Hero.label")}
       className="group"
     >
       <CarouselContent className="ms-0">
@@ -54,7 +54,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
           const href = slide.linkUrl ?? "/providers";
           const internal = href.startsWith("/");
           const cta = (
-            <span className={buttonVariants({ size: "lg" })}>{t("cta")}</span>
+            <span className={buttonVariants()}>{t("Hero.cta")}</span>
           );
           return (
             <CarouselItem key={slide.id} className="ps-0">
@@ -69,7 +69,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
                   className="object-cover"
                 />
                 <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/20 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 mx-auto flex w-full max-w-5xl flex-col items-start gap-3 p-4 pb-8 md:p-8 md:pb-10">
+                <div className="container absolute inset-x-0 bottom-0 flex flex-col items-start gap-3 pt-4 pb-8 md:p-8 md:pb-10">
                   {title ? (
                     <h2 className="max-w-xl text-xl font-bold text-white md:text-4xl">{title}</h2>
                   ) : null}
@@ -95,7 +95,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
               <button
                 key={slide.id}
                 type="button"
-                aria-label={t("goTo", { number: index + 1 })}
+                aria-label={t("Hero.goTo", { number: index + 1 })}
                 aria-current={index === current}
                 onClick={() => api?.scrollTo(index)}
                 className={

@@ -10,7 +10,7 @@ import { keepDraftsForLocaleSwitch } from "@/lib/draft-store";
 
 export function LocaleSwitcher() {
   const locale = useLocale();
-  const t = useTranslations("LocaleSwitcher");
+  const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
   const params = useParams();
@@ -39,14 +39,14 @@ export function LocaleSwitcher() {
       size="sm"
       onClick={switchLocale}
       disabled={pending}
-      aria-label={t("label")}
+      aria-label={t("LocaleSwitcher.label")}
       lang={next}
     >
       <Translate />
       <span className="sm:hidden" aria-hidden="true">
-        {t("short")}
+        {t("LocaleSwitcher.short")}
       </span>
-      <span className="hidden sm:inline">{t("name")}</span>
+      <span className="hidden sm:inline">{t("LocaleSwitcher.name")}</span>
     </Button>
   );
 }

@@ -14,14 +14,14 @@ export function DeleteRatingButton({
   providerId: number;
   ratingId: number;
 }) {
-  const t = useTranslations("Rating");
+  const t = useTranslations();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
 
   const onDelete = () => {
     startTransition(async () => {
-      const result = await deleteRating(providerId, ratingId, t("deleteFailed"));
+      const result = await deleteRating(providerId, ratingId, t("Rating.deleteFailed"));
       if (result.ok) {
         toast.success(result.message);
         router.refresh();
@@ -42,15 +42,15 @@ export function DeleteRatingButton({
       {confirming ? (
         <div className="flex flex-wrap gap-2">
           <Button variant="destructive" size="sm" disabled={pending} onClick={onDelete}>
-            {t("deleteConfirm")}
+            {t("Rating.deleteConfirm")}
           </Button>
           <Button variant="outline" size="sm" disabled={pending} onClick={() => setConfirming(false)}>
-            {t("cancel")}
+            {t("Rating.cancel")}
           </Button>
         </div>
       ) : (
         <Button variant="outline" size="sm" className="w-fit" onClick={() => setConfirming(true)}>
-          {t("delete")}
+          {t("Rating.delete")}
         </Button>
       )}
     </div>

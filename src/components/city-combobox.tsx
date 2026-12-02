@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { isApiSuccessEnvelope } from "@/lib/api-contract";
+import { isApiSuccessEnvelope, type City } from "@/lib/api-contract";
 import {
   Combobox,
   ComboboxContent,
@@ -12,15 +12,6 @@ import {
 } from "@/components/ui/combobox";
 
 export type CityChoice = { id: string; governorateId: string; label: string };
-
-type ApiCity = {
-  id: number;
-  governorateId: number;
-  nameAr: string;
-  nameEn: string;
-  governorateNameAr: string;
-  governorateNameEn: string;
-};
 
 // Live city search against the API. The label carries the governorate name
 // unless the list is already narrowed to one governorate.
@@ -51,7 +42,7 @@ export function CityCombobox({
   const [items, setItems] = useState<CityChoice[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const toChoice = (c: ApiCity, withGovernorate: boolean): CityChoice => ({
+  const toChoice = (c: City, withGovernorate: boolean): CityChoice => ({
     id: String(c.id),
     governorateId: String(c.governorateId),
     label: withGovernorate ? `${c.nameAr}، ${c.governorateNameAr}` : c.nameAr,
@@ -78,7 +69,7 @@ export function CityCombobox({
         const res = await fetch(`/api/cities?${params}`, { signal: controller.signal });
         if (!res.ok) return;
         const json: unknown = await res.json().catch(() => null);
-        if (!isApiSuccessEnvelope<ApiCity[]>(json)) return;
+        if (!isApiSuccessEnvelope<City[]>(json)) return;
         const found = json.data[0];
         if (!found) return;
         const choice = toChoice(found, true);
@@ -106,7 +97,7 @@ export function CityCombobox({
         const res = await fetch(`/api/cities?${params}`, { signal: controller.signal });
         if (!res.ok) throw new Error("lookup failed");
         const json: unknown = await res.json().catch(() => null);
-        if (!isApiSuccessEnvelope<ApiCity[]>(json)) throw new Error("lookup failed");
+        if (!isApiSuccessEnvelope<City[]>(json)) throw new Error("lookup failed");
         setItems(json.data.map((c) => toChoice(c, !governorateId)));
       } catch (error) {
         if ((error as Error).name !== "AbortError") setItems([]);

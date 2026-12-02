@@ -36,8 +36,7 @@ type TokensPayload = {
 
 const ROUTE_SPECS: RouteSpec[] = [
   { method: "GET", pattern: /^\/cities$/, auth: "none", session: "none", revalidate: "none" },
-  { method: "POST", pattern: /^\/auth\/register\/request-otp$/, auth: "none", session: "none", revalidate: "none" },
-  { method: "POST", pattern: /^\/auth\/register\/verify-otp$/, auth: "none", session: "none", revalidate: "none" },
+  { method: "POST", pattern: /^\/locations\/check$/, auth: "none", session: "none", revalidate: "none" },
   { method: "POST", pattern: /^\/auth\/register$/, auth: "none", session: "set", revalidate: "layout" },
   { method: "POST", pattern: /^\/auth\/login$/, auth: "none", session: "set", revalidate: "layout" },
   { method: "POST", pattern: /^\/auth\/logout$/, auth: "logout", session: "clear", revalidate: "layout" },

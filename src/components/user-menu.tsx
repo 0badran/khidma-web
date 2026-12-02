@@ -5,17 +5,17 @@ import { LogoutButton } from "@/components/logout-button";
 import { getSessionUser } from "@/lib/session";
 
 export async function UserMenu() {
-  const t = await getTranslations("Header");
+  const t = await getTranslations();
   const user = await getSessionUser();
 
   if (!user) {
     return (
       <>
         <Link href="/login" className={buttonVariants({ variant: "ghost" })}>
-          {t("login")}
+          {t("Header.login")}
         </Link>
         <Link href="/register" className={buttonVariants()}>
-          {t("register")}
+          {t("Header.register")}
         </Link>
       </>
     );

@@ -7,7 +7,12 @@ import { useRouter } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/form-field";
-import type { ApiResult } from "@/lib/api-contract";
+import { OtpInput } from "@/components/otp-input";
+import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  type ApiResult,
+} from "@/lib/api-contract";
 import {
   changeEmail,
   changeEmailRequest,
@@ -53,21 +58,20 @@ function useAction() {
 }
 
 function PasswordForm() {
-  const t = useTranslations("Security");
-  const tv = useTranslations("Validation");
+  const t = useTranslations();
   const { pending, fieldErrors, setFieldErrors, run } = useAction();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (next.length < 8 || next.length > 128) {
-      setFieldErrors({ newPassword: tv("password") });
+    if (next.length < PASSWORD_MIN_LENGTH || next.length > PASSWORD_MAX_LENGTH) {
+      setFieldErrors({ newPassword: t("Validation.password") });
       return;
     }
     run(
-      () => changePassword({ currentPassword: current, newPassword: next }, t("failed")),
-      t("passwordChanged"),
+      () => changePassword({ currentPassword: current, newPassword: next }, t("Security.failed")),
+      t("Security.passwordChanged"),
       () => {
         setCurrent("");
         setNext("");
@@ -77,22 +81,22 @@ function PasswordForm() {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <h3 className="font-bold">{t("passwordTitle")}</h3>
-      <Field required label={t("currentPassword")} error={fieldErrors.currentPassword}>
+      <h3 className="font-bold">{t("Security.passwordTitle")}</h3>
+      <Field required label={t("Security.currentPassword")} error={fieldErrors.currentPassword}>
         <Input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" dir="ltr" required />
       </Field>
-      <Field required label={t("newPassword")} error={fieldErrors.newPassword}>
+      <Field required label={t("Security.newPassword")} error={fieldErrors.newPassword}>
         <Input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" dir="ltr" required />
       </Field>
       <Button type="submit" disabled={pending} className="w-fit">
-        {t("change")}
+        {t("Security.change")}
       </Button>
     </form>
   );
 }
 
 function EmailForm() {
-  const t = useTranslations("Security");
+  const t = useTranslations();
   const { pending, fieldErrors, run, router } = useAction();
   const [saved] = useState(() =>
     readDraft<{ step: 1 | 2; newEmail: string; password: string; otp: string }>("change-email"),
@@ -110,14 +114,14 @@ function EmailForm() {
     e.preventDefault();
     if (step === 1) {
       run(
-        () => changeEmailRequest({ newEmail, password }, t("failed")),
-        t("codeSent"),
+        () => changeEmailRequest({ newEmail, password }, t("Security.failed")),
+        t("Security.codeSent"),
         () => setStep(2),
       );
     } else {
       run(
-        () => changeEmail({ newEmail, otp }, t("failed")),
-        t("emailChanged"),
+        () => changeEmail({ newEmail, otp }, t("Security.failed")),
+        t("Security.emailChanged"),
         () => {
           setStep(1);
           setNewEmail("");
@@ -131,28 +135,33 @@ function EmailForm() {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <h3 className="font-bold">{t("emailTitle")}</h3>
-      <Field required label={t("newEmail")} error={fieldErrors.newEmail}>
+      <h3 className="font-bold">{t("Security.emailTitle")}</h3>
+      <Field required label={t("Security.newEmail")} error={fieldErrors.newEmail}>
         <Input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} dir="ltr" required readOnly={step === 2} />
       </Field>
       {step === 1 ? (
-        <Field required label={t("currentPassword")} error={fieldErrors.password}>
+        <Field required label={t("Security.currentPassword")} error={fieldErrors.password}>
           <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" dir="ltr" required />
         </Field>
       ) : (
-        <Field required label={t("otp")} error={fieldErrors.otp}>
-          <Input value={otp} onChange={(e) => setOtp(e.target.value)} inputMode="numeric" maxLength={6} dir="ltr" required />
+        <Field required label={t("Security.otp")} error={fieldErrors.otp}>
+          <OtpInput
+            value={otp}
+            onChange={setOtp}
+            invalid={Boolean(fieldErrors.otp)}
+            required
+          />
         </Field>
       )}
       <Button type="submit" disabled={pending} className="w-fit">
-        {step === 1 ? t("sendCode") : t("confirm")}
+        {step === 1 ? t("Security.sendCode") : t("Security.confirm")}
       </Button>
     </form>
   );
 }
 
 function PhoneForm() {
-  const t = useTranslations("Security");
+  const t = useTranslations();
   const { pending, fieldErrors, run, router } = useAction();
   const [newPhone, setNewPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -160,8 +169,8 @@ function PhoneForm() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     run(
-      () => changePhone({ newPhone, password }, t("failed")),
-      t("phoneChanged"),
+      () => changePhone({ newPhone, password }, t("Security.failed")),
+      t("Security.phoneChanged"),
       () => {
         setNewPhone("");
         setPassword("");
@@ -172,25 +181,25 @@ function PhoneForm() {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <h3 className="font-bold">{t("phoneTitle")}</h3>
-      <Field required label={t("newPhone")} error={fieldErrors.newPhone}>
+      <h3 className="font-bold">{t("Security.phoneTitle")}</h3>
+      <Field required label={t("Security.newPhone")} error={fieldErrors.newPhone}>
         <Input type="tel" inputMode="tel" placeholder="01012345678" value={newPhone} onChange={(e) => setNewPhone(e.target.value)} dir="ltr" required />
       </Field>
-      <Field required label={t("currentPassword")} error={fieldErrors.password}>
+      <Field required label={t("Security.currentPassword")} error={fieldErrors.password}>
         <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" dir="ltr" required />
       </Field>
       <Button type="submit" disabled={pending} className="w-fit">
-        {t("change")}
+        {t("Security.change")}
       </Button>
     </form>
   );
 }
 
 export function SecurityForms() {
-  const t = useTranslations("Security");
+  const t = useTranslations();
   return (
     <section className="flex flex-col gap-6 border-t pt-6">
-      <h2 className="text-lg font-bold">{t("title")}</h2>
+      <h2 className="text-lg font-bold">{t("Security.title")}</h2>
       <PasswordForm />
       <EmailForm />
       <PhoneForm />

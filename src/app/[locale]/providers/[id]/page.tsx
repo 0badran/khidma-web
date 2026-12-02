@@ -18,7 +18,7 @@ export default async function ProviderPage({
 }) {
   const { id } = await params;
   const locale = await getLocale();
-  const t = await getTranslations("Provider");
+  const t = await getTranslations();
 
   const signedIn = Boolean(await getSessionUser());
   let provider, ratings;
@@ -36,7 +36,7 @@ export default async function ProviderPage({
   if (!provider) notFound();
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 p-4 py-8">
+    <main className="container flex max-w-3xl flex-1 flex-col gap-8 py-8">
       <section className="flex flex-col gap-4 sm:flex-row">
         <Image
           src={provider.photoUrl}
@@ -54,25 +54,25 @@ export default async function ProviderPage({
             {provider.cityNameAr}، {provider.governorateNameAr}
           </div>
           <div className="flex flex-wrap gap-x-4 text-sm">
-            {provider.age != null ? <span>{t("age", { age: provider.age })}</span> : null}
+            {provider.age != null ? <span>{t("Provider.age", { age: provider.age })}</span> : null}
             {provider.yearsOfExperience != null ? (
-              <span>{t("experience", { years: provider.yearsOfExperience })}</span>
+              <span>{t("Provider.experience", { years: provider.yearsOfExperience })}</span>
             ) : null}
           </div>
           <StarRating value={provider.avgRating} count={provider.ratingsCount} />
           <div className="mt-2 flex gap-2">
-            <a href={provider.callUrl} className={buttonVariants({ size: "lg" })}>
+            <a href={provider.callUrl} className={buttonVariants()}>
               <PhoneIcon data-icon="inline-start" />
-              {t("call")}
+              {t("Provider.call")}
             </a>
             <a
               href={provider.whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className={buttonVariants({ size: "lg", variant: "outline" })}
+              className={buttonVariants({ variant: "outline" })}
             >
               <WhatsappLogoIcon data-icon="inline-start" />
-              {t("whatsapp")}
+              {t("Provider.whatsapp")}
             </a>
           </div>
         </div>
@@ -80,15 +80,15 @@ export default async function ProviderPage({
 
       {provider.bio ? (
         <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-bold">{t("about")}</h2>
+          <h2 className="text-lg font-bold">{t("Provider.about")}</h2>
           <p className="whitespace-pre-line text-sm leading-7">{provider.bio}</p>
         </section>
       ) : null}
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-bold">{t("ratings")}</h2>
+        <h2 className="text-lg font-bold">{t("Provider.ratings")}</h2>
         {ratings.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("noRatings")}</p>
+          <p className="text-sm text-muted-foreground">{t("Provider.noRatings")}</p>
         ) : (
           ratings.map((rating) => (
             <div key={rating.id} className="flex flex-col gap-1 border p-3 text-sm">

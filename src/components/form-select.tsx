@@ -32,7 +32,7 @@ export function FormSelect({
       disabled={disabled}
       onValueChange={(next) => onValueChange?.(next ?? "")}
     >
-      <SelectTrigger className={className ?? "h-9 w-full"} aria-label={ariaLabel}>
+      <SelectTrigger className={className ?? "w-full"} aria-label={ariaLabel}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false}>

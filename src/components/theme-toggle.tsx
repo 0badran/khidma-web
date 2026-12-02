@@ -17,7 +17,7 @@ const useMounted = () =>
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   const mounted = useMounted();
-  const t = useTranslations("ThemeToggle");
+  const t = useTranslations();
 
   if (!mounted) {
     return <Button variant="ghost" size="icon" aria-hidden="true" />;
@@ -29,7 +29,7 @@ export function ThemeToggle() {
       variant="ghost"
       size="icon"
       onClick={() => setTheme(isDark ? "light" : "dark")}
-      aria-label={t("toggle")}
+      aria-label={t("ThemeToggle.toggle")}
     >
       {isDark ? <Sun /> : <Moon />}
     </Button>

@@ -14,6 +14,7 @@ import { SecurityForms } from "@/components/security-forms";
 import { CityCombobox } from "@/components/city-combobox";
 import { Field } from "@/components/form-field";
 import { FormSelect } from "@/components/form-select";
+import { useLocationCheck } from "@/components/location-gate";
 import { SUPPORTED_LOCATION } from "@/lib/api-contract";
 import {
   deleteAccount,
@@ -51,46 +52,51 @@ export function AccountForm({
   categories: Option[];
   governorates: Option[];
 }) {
-  const t = useTranslations("Account");
-  const tv = useTranslations("Validation");
+  const t = useTranslations();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [photoUrl, setPhotoUrl] = useState(data.provider?.photoUrl ?? null);
   const [uploading, setUploading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const { city: detectedCity } = useLocationCheck();
   const isProvider = data.role === "provider";
 
-  const hasSupportedGov = governorates.some(
-    (g) => g.id === SUPPORTED_LOCATION.governorateId,
-  );
+  const activeCityId = detectedCity?.id ?? SUPPORTED_LOCATION.cityId;
+  const activeGovId = detectedCity?.governorateId ?? SUPPORTED_LOCATION.governorateId;
+  const activeGovKey = String(activeGovId);
+  const activeCityKey = String(activeCityId);
+  const activeCityName = detectedCity?.nameAr ?? SUPPORTED_LOCATION.cityNameAr;
+  const activeGovName = detectedCity?.governorateNameAr ?? SUPPORTED_LOCATION.governorateNameAr;
+
+  const hasActiveGov = governorates.some((g) => g.id === activeGovId);
   const governorateOptions = [
     ...governorates.map((g) => ({ value: String(g.id), label: g.nameAr })),
-    ...(hasSupportedGov
+    ...(hasActiveGov
       ? []
-      : [{ value: FIXED_GOV_ID, label: SUPPORTED_LOCATION.governorateNameAr }]),
+      : [{ value: activeGovKey, label: activeGovName }]),
   ];
 
   const schema = z
     .object({
-      name: z.string().min(2, tv("minName")).max(100, tv("minName")),
+      name: z.string().min(2, t("Validation.minName")).max(100, t("Validation.minName")),
       birthDate: z.string(),
       categoryId: z.string(),
       governorateId: z.string(),
       cityId: z.string(),
       yearsOfExperience: z.string(),
-      bio: z.string().max(1000, tv("bio")),
+      bio: z.string().max(1000, t("Validation.bio")),
     })
     .superRefine((v, ctx) => {
       if (!isProvider) return;
-      if (!v.birthDate) ctx.addIssue({ code: "custom", path: ["birthDate"], message: tv("required") });
+      if (!v.birthDate) ctx.addIssue({ code: "custom", path: ["birthDate"], message: t("Validation.required") });
       for (const key of ["categoryId", "cityId"] as const) {
-        if (!v[key]) ctx.addIssue({ code: "custom", path: [key], message: tv("required") });
+        if (!v[key]) ctx.addIssue({ code: "custom", path: [key], message: t("Validation.required") });
       }
       if (v.yearsOfExperience) {
         const n = Number(v.yearsOfExperience);
         if (!Number.isInteger(n) || n < 0 || n > 60) {
-          ctx.addIssue({ code: "custom", path: ["yearsOfExperience"], message: tv("years") });
+          ctx.addIssue({ code: "custom", path: ["yearsOfExperience"], message: t("Validation.years") });
         }
       }
     });
@@ -117,8 +123,6 @@ export function AccountForm({
   });
 
   const categoryId = useWatch({ control, name: "categoryId" });
-  const governorateId = useWatch({ control, name: "governorateId" });
-  const cityId = useWatch({ control, name: "cityId" });
 
   const handleAuthRedirect = (code?: string) => {
     if (code === "UNAUTHORIZED" || code === "REFRESH_INVALID") {
@@ -131,17 +135,17 @@ export function AccountForm({
 
   const onSubmit = (v: Values) => {
     const body: Record<string, unknown> = { name: v.name, birthDate: v.birthDate || null };
-    if (!isProvider && data.customerCityId !== SUPPORTED_LOCATION.cityId) {
-      body.cityId = SUPPORTED_LOCATION.cityId;
+    if (!isProvider && data.customerCityId !== activeCityId) {
+      body.cityId = activeCityId;
     }
     if (isProvider) {
       body.categoryId = Number(v.categoryId);
-      body.cityId = SUPPORTED_LOCATION.cityId;
+      body.cityId = activeCityId;
       body.yearsOfExperience = v.yearsOfExperience ? Number(v.yearsOfExperience) : null;
       body.bio = v.bio || null;
     }
     startTransition(async () => {
-      const result = await updateProfile(data.role, body, t("failed"));
+      const result = await updateProfile(data.role, body, t("Account.failed"));
       if (result.ok) {
         toast.success(result.message);
         router.refresh();
@@ -162,7 +166,7 @@ export function AccountForm({
   const onPhoto = async (file: File) => {
     setUploading(true);
     try {
-      const signed = await signPhotoUpload(t("failed"));
+      const signed = await signPhotoUpload(t("Account.failed"));
       if (!signed.ok) {
         toast.error(signed.message);
         handleAuthRedirect(signed.code);
@@ -177,13 +181,13 @@ export function AccountForm({
       const res = await fetch(uploadUrl, { method: "POST", body: form });
       const uploaded = (await res.json()) as { secure_url?: string };
       if (!res.ok || !uploaded.secure_url) {
-        toast.error(t("uploadFailed"));
+        toast.error(t("Account.uploadFailed"));
         return;
       }
       const saved = await updateProfile(
         "provider",
         { photoUrl: uploaded.secure_url },
-        t("failed"),
+        t("Account.failed"),
       );
       if (saved.ok) {
         setPhotoUrl(uploaded.secure_url);
@@ -194,7 +198,7 @@ export function AccountForm({
         handleAuthRedirect(saved.code);
       }
     } catch {
-      toast.error(t("uploadFailed"));
+      toast.error(t("Account.uploadFailed"));
     } finally {
       setUploading(false);
     }
@@ -202,7 +206,7 @@ export function AccountForm({
 
   const onDelete = () => {
     startTransition(async () => {
-      const result = await deleteAccount(t("failed"));
+      const result = await deleteAccount(t("Account.failed"));
       if (result.ok) {
         toast.success(result.message);
         router.replace("/");
@@ -248,70 +252,70 @@ export function AccountForm({
               disabled={uploading}
               onClick={() => fileRef.current?.click()}
             >
-              {uploading ? t("uploading") : photoUrl ? t("changePhoto") : t("addPhoto")}
+              {uploading ? t("Account.uploading") : photoUrl ? t("Account.changePhoto") : t("Account.addPhoto")}
             </Button>
-            <span className="text-xs text-muted-foreground">{t("photoHint")}</span>
+            <span className="text-xs text-muted-foreground">{t("Account.photoHint")}</span>
           </div>
         </div>
       ) : null}
 
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
-        <Field label={t("email")}>
+        <Field label={t("Account.email")}>
           <Input value={data.email} readOnly disabled dir="ltr" />
         </Field>
-        <Field label={t("phone")}>
+        <Field label={t("Account.phone")}>
           <Input value={data.phone} readOnly disabled dir="ltr" />
         </Field>
-        <Field required label={t("name")} error={errors.name?.message}>
+        <Field required label={t("Account.name")} error={errors.name?.message}>
           <Input {...register("name")} />
         </Field>
-        <Field required={isProvider} label={isProvider ? t("birthDate") : t("birthDateOptional")} error={errors.birthDate?.message}>
+        <Field required={isProvider} label={isProvider ? t("Account.birthDate") : t("Account.birthDateOptional")} error={errors.birthDate?.message}>
           <Input type="date" {...register("birthDate")} dir="ltr" />
         </Field>
 
         {isProvider ? (
-          <Field required label={t("category")} error={errors.categoryId?.message}>
+          <Field required label={t("Account.category")} error={errors.categoryId?.message}>
             <FormSelect
               value={categoryId}
-              ariaLabel={t("category")}
+              ariaLabel={t("Account.category")}
               onValueChange={(next) => setValue("categoryId", next, { shouldValidate: true })}
               options={[
-                { value: "", label: t("choose") },
+                { value: "", label: t("Account.choose") },
                 ...categories.map((c) => ({ value: String(c.id), label: c.nameAr })),
               ]}
             />
           </Field>
         ) : null}
 
-        <Field label={t("governorate")}>
+        <Field label={t("Account.governorate")}>
           <FormSelect
             disabled
-            value={governorateId}
-            ariaLabel={t("governorate")}
+            value={activeGovKey}
+            ariaLabel={t("Account.governorate")}
             onValueChange={() => {}}
             options={governorateOptions}
           />
         </Field>
-        <Field required={isProvider} label={t("city")} error={errors.cityId?.message}>
+        <Field required={isProvider} label={t("Account.city")} error={errors.cityId?.message}>
           <CityCombobox
             disabled
-            cityId={cityId}
-            governorateId={governorateId}
-            defaultLabel={SUPPORTED_LOCATION.cityNameAr}
+            cityId={activeCityKey}
+            governorateId={activeGovKey}
+            defaultLabel={activeCityName}
             onSelect={() => {}}
-            placeholder={t("citySearch")}
-            emptyText={t("cityEmpty")}
-            ariaLabel={t("city")}
+            placeholder={t("Account.citySearch")}
+            emptyText={t("Account.cityEmpty")}
+            ariaLabel={t("Account.city")}
           />
         </Field>
-        <p className="text-xs text-muted-foreground">{t("nabrouhOnlyNotice")}</p>
+        <p className="text-xs text-muted-foreground">{t("Account.nabrouhOnlyNotice")}</p>
 
         {isProvider ? (
           <>
-            <Field label={t("years")} error={errors.yearsOfExperience?.message}>
+            <Field label={t("Account.years")} error={errors.yearsOfExperience?.message}>
               <Input type="number" min={0} max={60} {...register("yearsOfExperience")} dir="ltr" />
             </Field>
-            <Field label={t("bio")} error={errors.bio?.message}>
+            <Field label={t("Account.bio")} error={errors.bio?.message}>
               <textarea
                 {...register("bio")}
                 rows={4}
@@ -321,28 +325,28 @@ export function AccountForm({
           </>
         ) : null}
 
-        <Button type="submit" size="lg" disabled={pending || uploading}>
-          {pending ? t("saving") : t("save")}
+        <Button type="submit" disabled={pending || uploading}>
+          {pending ? t("Account.saving") : t("Account.save")}
         </Button>
       </form>
 
       <SecurityForms />
 
       <section className="flex flex-col gap-3 border border-destructive/30 p-4">
-        <h2 className="font-bold text-destructive">{t("deleteTitle")}</h2>
-        <p className="text-sm text-muted-foreground">{t("deleteBody")}</p>
+        <h2 className="font-bold text-destructive">{t("Account.deleteTitle")}</h2>
+        <p className="text-sm text-muted-foreground">{t("Account.deleteBody")}</p>
         {confirmDelete ? (
           <div className="flex gap-2">
             <Button variant="destructive" disabled={pending} onClick={onDelete}>
-              {t("deleteConfirm")}
+              {t("Account.deleteConfirm")}
             </Button>
             <Button variant="outline" onClick={() => setConfirmDelete(false)}>
-              {t("cancel")}
+              {t("Account.cancel")}
             </Button>
           </div>
         ) : (
           <Button variant="destructive" className="w-fit" onClick={() => setConfirmDelete(true)}>
-            {t("delete")}
+            {t("Account.delete")}
           </Button>
         )}
       </section>

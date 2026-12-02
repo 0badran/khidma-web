@@ -8,7 +8,7 @@ import { getCategories, getProviders, MaintenanceError } from "@/lib/api";
 
 export default async function HomePage() {
   const locale = await getLocale();
-  const t = await getTranslations("Home");
+  const t = await getTranslations();
   let categories, top;
   try {
     [categories, top] = await Promise.all([
@@ -24,11 +24,11 @@ export default async function HomePage() {
 
   return (
     <main className="flex w-full flex-1 flex-col">
-      <h1 className="sr-only">{t("title")}</h1>
+      <h1 className="sr-only">{t("Home.title")}</h1>
       <Hero />
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 p-4 py-8">
+      <div className="container flex flex-col gap-10 py-8">
         <section className="flex flex-col gap-4">
-          <h2 className="text-xl font-bold">{t("categories")}</h2>
+          <h2 className="text-xl font-bold">{t("Home.categories")}</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
             {categories.map((category) => (
               <Link
@@ -50,7 +50,7 @@ export default async function HomePage() {
         </section>
 
         <section className="flex flex-col gap-4">
-          <h2 className="text-xl font-bold">{t("topRated")}</h2>
+          <h2 className="text-xl font-bold">{t("Home.topRated")}</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
             {top.providers.map((provider) => (
               <ProviderCard key={provider.id} provider={provider} />

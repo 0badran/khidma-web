@@ -17,7 +17,7 @@ export function RatingForm({
   providerId: number;
   signedIn: boolean;
 }) {
-  const t = useTranslations("Rating");
+  const t = useTranslations();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [stars, setStars] = useState(0);
@@ -30,12 +30,12 @@ export function RatingForm({
     event.preventDefault();
     setFieldErrors({});
     if (stars === 0) {
-      toast.error(t("pickStars"));
-      setFieldErrors({ stars: t("pickStars") });
+      toast.error(t("Rating.pickStars"));
+      setFieldErrors({ stars: t("Rating.pickStars") });
       return;
     }
     if (!signedIn && (!name.trim() || !phone.trim())) {
-      toast.error(t("guestFields"));
+      toast.error(t("Rating.guestFields"));
       return;
     }
     startTransition(async () => {
@@ -46,7 +46,7 @@ export function RatingForm({
           ...(comment.trim() ? { comment: comment.trim() } : {}),
           ...(signedIn ? {} : { name: name.trim(), phone: phone.trim() }),
         },
-        t("failed"),
+        t("Rating.failed"),
       );
       if (result.ok) {
         toast.success(result.message);
@@ -73,9 +73,9 @@ export function RatingForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 border p-4">
-      <h3 className="font-bold">{t("title")}</h3>
+      <h3 className="font-bold">{t("Rating.title")}</h3>
       <div className="flex flex-col gap-1">
-        <div className="flex gap-1" role="radiogroup" aria-label={t("title")}>
+        <div className="flex gap-1" role="radiogroup" aria-label={t("Rating.title")}>
           {[1, 2, 3, 4, 5].map((n) => (
             <button
               key={n}
@@ -99,15 +99,15 @@ export function RatingForm({
       </div>
       {signedIn ? null : (
         <>
-          <Field required label={t("name")} error={fieldErrors.name}>
+          <Field required label={t("Rating.name")} error={fieldErrors.name}>
             <Input value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field required label={t("phone")} error={fieldErrors.phone}>
+          <Field required label={t("Rating.phone")} error={fieldErrors.phone}>
             <Input type="tel" inputMode="tel" placeholder="01012345678" value={phone} onChange={(e) => setPhone(e.target.value)} dir="ltr" />
           </Field>
         </>
       )}
-      <Field label={t("comment")} error={fieldErrors.comment}>
+      <Field label={t("Rating.comment")} error={fieldErrors.comment}>
         <textarea
           value={comment}
           onChange={(e) => setComment(e.target.value)}
@@ -117,7 +117,7 @@ export function RatingForm({
         />
       </Field>
       <Button type="submit" disabled={pending} className="w-fit">
-        {pending ? t("sending") : t("submit")}
+        {pending ? t("Rating.sending") : t("Rating.submit")}
       </Button>
     </form>
   );

@@ -22,6 +22,28 @@ export interface ApiErrorEnvelope {
   };
 }
 
+export interface City {
+  id: number;
+  governorateId: number;
+  nameAr: string;
+  nameEn: string;
+  governorateNameAr: string;
+  governorateNameEn: string;
+}
+
+export interface LocationCheckRequest {
+  lat: number;
+  lng: number;
+}
+
+export type LocationCheckResponseData =
+  | { supported: true; city: City }
+  | { supported: false; city: null };
+
+export const EGYPTIAN_PHONE_REGEX = /^01[0125]\d{8}$/;
+export const PASSWORD_MIN_LENGTH = 6;
+export const PASSWORD_MAX_LENGTH = 128;
+
 export const SUPPORTED_LOCATION = {
   governorateId: 4,
   governorateNameAr: "الدقهلية",

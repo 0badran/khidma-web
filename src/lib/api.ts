@@ -3,8 +3,11 @@ import {
   backendUrl,
   isApiErrorEnvelope,
   isApiSuccessEnvelope,
+  type City,
   type PaginationMeta,
 } from "@/lib/api-contract";
+
+export type { City };
 
 export class MaintenanceError extends Error {}
 
@@ -26,15 +29,6 @@ export type Banner = {
 };
 
 export type Governorate = { id: number; nameAr: string; nameEn: string };
-
-export type City = {
-  id: number;
-  governorateId: number;
-  nameAr: string;
-  nameEn: string;
-  governorateNameAr: string;
-  governorateNameEn: string;
-};
 
 export type Provider = {
   id: number;

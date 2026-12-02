@@ -9,13 +9,13 @@ import { logoutUser } from "@/lib/client-api";
 
 /** Signs out the active user, shows the server message, and navigates home. */
 export function LogoutButton() {
-  const t = useTranslations("Header");
+  const t = useTranslations();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   const onLogout = () => {
     startTransition(async () => {
-      const result = await logoutUser(t("logoutSuccess"));
+      const result = await logoutUser(t("Header.logoutSuccess"));
       if (result.ok) {
         toast.success(result.message);
       } else {
@@ -28,7 +28,7 @@ export function LogoutButton() {
 
   return (
     <Button type="button" variant="outline" disabled={pending} onClick={onLogout}>
-      {t("logout")}
+      {t("Header.logout")}
     </Button>
   );
 }
