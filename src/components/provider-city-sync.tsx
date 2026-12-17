@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
-import { useLocationCheck } from "@/components/location-gate";
+import { useLocationCheck } from "@/components/location-check";
 import { SUPPORTED_LOCATION } from "@/lib/api-contract";
 
 /** Syncs URL filters when geolocation resolves to a supported city other than the default fallback. */

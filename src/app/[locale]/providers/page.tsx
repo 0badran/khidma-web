@@ -88,7 +88,6 @@ export default async function ProvidersPage({
             {t("Providers.apply")}
           </Button>
         </form>
-        <p className="text-xs text-muted-foreground">{t("Providers.nabrouhOnlyNotice")}</p>
       </div>
 
       {result.providers.length === 0 ? (

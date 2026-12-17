@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/form-field";
 import { FormSelect } from "@/components/form-select";
-import { useLocationCheck } from "@/components/location-gate";
+import { useLocationCheck } from "@/components/location-check";
 import {
   EGYPTIAN_PHONE_REGEX,
   PASSWORD_MAX_LENGTH,

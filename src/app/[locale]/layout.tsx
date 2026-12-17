@@ -1,5 +1,6 @@
 import { SiteHeader } from "@/components/site-header";
-import { LocationGate, LocationProvider } from "@/components/location-gate";
+import { LocationProvider } from "@/components/location-check";
+import { LocationNotice } from "@/components/location-notice";
 import { ThemeProvider } from "@/components/theme-provider";
 import { DirectionProvider } from "@/components/ui/direction";
 import { Toaster } from "@/components/ui/sonner";
@@ -65,7 +66,8 @@ export default async function RootLayout({
             <NextIntlClientProvider>
               <LocationProvider>
                 <SiteHeader />
-                <LocationGate>{children}</LocationGate>
+                <LocationNotice />
+                {children}
                 <Toaster position="top-center" dir={direction} richColors />
               </LocationProvider>
             </NextIntlClientProvider>

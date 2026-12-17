@@ -11,14 +11,7 @@ import {
 } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import {
-  ArrowClockwiseIcon,
-  MapPinAreaIcon,
-  SpinnerIcon,
-} from "@phosphor-icons/react";
-import { usePathname, useRouter } from "@/i18n/navigation";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { useRouter } from "@/i18n/navigation";
 import type { City } from "@/lib/api-contract";
 import { checkLocation } from "@/lib/client-api";
 
@@ -200,7 +193,6 @@ export function LocationProvider({ children }: { children: ReactNode }) {
 
           const unsupportedMsg = result.message;
           writeCachedLocation({ status: "unsupported", message: unsupportedMsg });
-          toast.warning(unsupportedMsg);
           setState({
             status: "unsupported",
             city: null,
@@ -261,45 +253,4 @@ export function LocationProvider({ children }: { children: ReactNode }) {
 /** Reads the current geolocation availability check state and retry action. */
 export function useLocationCheck() {
   return useContext(LocationContext);
-}
-
-/** Blocks page content with the server message when the detected location is out of scope. */
-export function LocationGate({ children }: { children: ReactNode }) {
-  const t = useTranslations();
-  const pathname = usePathname();
-  const { status, message, rechecking, recheck } = useLocationCheck();
-
-  if (status === "unsupported" && pathname !== "/maintenance") {
-    return (
-      <main className="container flex flex-1 flex-col items-center justify-center py-8">
-        <div className="flex w-full max-w-md flex-col gap-4">
-          <Alert className="p-4">
-            <MapPinAreaIcon className="text-primary" />
-            <AlertTitle className="text-sm">
-              {t("Location.blockedTitle")}
-            </AlertTitle>
-            <AlertDescription className="text-sm">
-              {message ?? t("Location.checkFailed")}
-            </AlertDescription>
-          </Alert>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={rechecking}
-            onClick={recheck}
-            className="w-full"
-          >
-            {rechecking ? (
-              <SpinnerIcon className="animate-spin" data-icon="inline-start" />
-            ) : (
-              <ArrowClockwiseIcon data-icon="inline-start" />
-            )}
-            {rechecking ? t("Location.checking") : t("Location.recheck")}
-          </Button>
-        </div>
-      </main>
-    );
-  }
-
-  return <>{children}</>;
 }

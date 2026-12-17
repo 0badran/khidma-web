@@ -14,7 +14,7 @@ import { SecurityForms } from "@/components/security-forms";
 import { CityCombobox } from "@/components/city-combobox";
 import { Field } from "@/components/form-field";
 import { FormSelect } from "@/components/form-select";
-import { useLocationCheck } from "@/components/location-gate";
+import { useLocationCheck } from "@/components/location-check";
 import { SUPPORTED_LOCATION } from "@/lib/api-contract";
 import {
   deleteAccount,
@@ -308,7 +308,6 @@ export function AccountForm({
             ariaLabel={t("Account.city")}
           />
         </Field>
-        <p className="text-xs text-muted-foreground">{t("Account.nabrouhOnlyNotice")}</p>
 
         {isProvider ? (
           <>
